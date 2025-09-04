@@ -95,6 +95,15 @@
             position: relative;
             min-height: 400px; /* Ensure space for absolutely positioned elements */
         }
+        
+        .incorrect-problems-header {
+            cursor: pointer;
+            transition: color 0.2s;
+            user-select: none;
+        }
+        .incorrect-problems-header:hover {
+            color: #ef4444;
+        }
     </style>
 </head>
 <body class="bg-gray-100">
@@ -183,9 +192,9 @@
         <h2 class="text-3xl font-bold text-gray-800 mb-4">挑战结果</h2>
         <div id="results-summary" class="text-xl text-gray-700 mb-6"></div>
         <div id="rating-stars" class="text-3xl mb-4"></div>
-        <div id="incorrect-problems" class="w-full text-left">
-            <h3 class="text-2xl font-bold text-red-600 mb-4">错题回顾</h3>
-            <ul id="incorrect-list" class="list-disc list-inside space-y-2"></ul>
+        <div id="incorrect-problems-section" class="w-full text-left hidden">
+            <h3 id="incorrect-problems-header" class="text-2xl font-bold text-red-600 mb-4 incorrect-problems-header"></h3>
+            <ul id="incorrect-list" class="list-disc list-inside space-y-2 hidden"></ul>
         </div>
         <button id="restart-button" class="bg-green-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-green-600 transition-colors duration-300 mt-8">重新开始</button>
     </div>
@@ -240,9 +249,10 @@
     const nextProblemButton = document.getElementById('next-problem-button');
     const resultsSummary = document.getElementById('results-summary');
     const ratingStars = document.getElementById('rating-stars');
+    const incorrectProblemsHeader = document.getElementById('incorrect-problems-header');
     const incorrectList = document.getElementById('incorrect-list');
     const restartButton = document.getElementById('restart-button');
-    const incorrectProblemsSection = document.getElementById('incorrect-problems');
+    const incorrectProblemsSection = document.getElementById('incorrect-problems-section');
 
     // State variables for Challenge Mode
     let challengeProblems = [];
@@ -534,19 +544,17 @@
         showView('results');
 
         resultsSummary.innerHTML = `
-            <p>总用时: ${totalTime}s</p>
-            <p>总题数: ${totalProblems}</p>
-            <p>正确题数: ${correctCount}</p>
-            <p>错误题数: ${incorrectCount}</p>
-            <p>正确率: ${accuracyPercentage.toFixed(0)}%</p>
-            <p>预估用时: ${totalEstimatedTime}s</p>
+            <p class="font-bold">正确率: ${correctCount}/${totalProblems} (${accuracyPercentage.toFixed(0)}%)</p>
+            <p>总用时: ${totalTime}s | 预估用时: ${totalEstimatedTime}s</p>
         `;
 
         ratingStars.textContent = `${accuracyStars}${timeStars}`;
         
-        incorrectList.innerHTML = '';
         if (incorrectCount > 0) {
             incorrectProblemsSection.classList.remove('hidden');
+            incorrectProblemsHeader.textContent = `错题回顾 (${incorrectCount})`;
+            incorrectList.innerHTML = ''; // Clear previous list
+            incorrectList.classList.add('hidden'); // Ensure list is hidden by default
             incorrectProblems.forEach(item => {
                 const li = document.createElement('li');
                 li.innerHTML = `
@@ -635,6 +643,10 @@
         challengeAnswerInput.value = challengeAnswerInput.value.slice(0, -1);
     });
 
+    // Toggle incorrect problems list visibility
+    incorrectProblemsHeader.addEventListener('click', () => {
+        incorrectList.classList.toggle('hidden');
+    });
 </script>
 </body>
 </html>
