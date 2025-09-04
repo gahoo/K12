@@ -182,6 +182,7 @@
     <div id="results-view" class="hidden flex-col items-center w-full">
         <h2 class="text-3xl font-bold text-gray-800 mb-4">挑战结果</h2>
         <div id="results-summary" class="text-xl text-gray-700 mb-6"></div>
+        <div id="rating-stars" class="text-3xl mb-4"></div>
         <div id="incorrect-problems" class="w-full text-left">
             <h3 class="text-2xl font-bold text-red-600 mb-4">错题回顾</h3>
             <ul id="incorrect-list" class="list-disc list-inside space-y-2"></ul>
@@ -238,6 +239,7 @@
     const keypadContainer = document.querySelector('.keypad-container');
     const nextProblemButton = document.getElementById('next-problem-button');
     const resultsSummary = document.getElementById('results-summary');
+    const ratingStars = document.getElementById('rating-stars');
     const incorrectList = document.getElementById('incorrect-list');
     const restartButton = document.getElementById('restart-button');
     const incorrectProblemsSection = document.getElementById('incorrect-problems');
@@ -296,7 +298,7 @@
         loadingSpinner.style.display = 'block';
         generateButton.disabled = true;
 
-        const prompt = `生成 ${count} 道${userProblemType}数学题。请以 JSON 数组格式返回，每个对象包含 'question' 和 'answer' 两个字段，其中答案为数字。例如：[{"question": "5 + 3 = ?", "answer": 8}, {"question": "10 - 4 = ?", "answer": 6}]`;
+        const prompt = `生成 ${count} 道${userProblemType}数学题。请以 JSON 数组格式返回，每个对象包含 'question'、'answer' 和 'estimated_time_seconds' 三个字段。答案为数字，estimated_time_seconds 预估普通学生做当前题目所需的时间，以秒计。例如：[{"question": "5 + 3 = ?", "answer": 8, "estimated_time_seconds": 5}, {"question": "10 - 4 = ?", "answer": 6, "estimated_time_seconds": 6}]`;
 
         const payload = {
             contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -308,9 +310,10 @@
                         type: "OBJECT",
                         properties: {
                             "question": { "type": "STRING" },
-                            "answer": { "type": "NUMBER" }
+                            "answer": { "type": "NUMBER" },
+                            "estimated_time_seconds": { "type": "NUMBER" }
                         },
-                        "propertyOrdering": ["question", "answer"]
+                        "propertyOrdering": ["question", "answer", "estimated_time_seconds"]
                     }
                 }
             }
@@ -471,7 +474,9 @@
         if (userAnswer === correctAnswer) {
             correctCount++;
         } else {
+            // Record the incorrect answer along with the problem's index
             incorrectProblems.push({
+                problemIndex: currentProblemIndex,
                 question: problem.question,
                 correctAnswer: correctAnswer,
                 userAnswer: isNaN(userAnswer) ? '未作答' : userAnswer
@@ -493,8 +498,38 @@
     function endChallengeMode() {
         clearInterval(timerInterval);
         const totalTime = Math.floor((Date.now() - startTime) / 1000);
-        const totalProblems = challengeProblems.length;
+        const totalProblems = currentProblemIndex; // Only count problems that were answered
         const incorrectCount = incorrectProblems.length;
+        const accuracyPercentage = (totalProblems > 0) ? (correctCount / totalProblems) * 100 : 0;
+        
+        // Calculate total estimated time, excluding '未作答' problems
+        let totalEstimatedTime = 0;
+        const skippedProblemIndices = new Set(
+            incorrectProblems
+                .filter(p => p.userAnswer === '未作答')
+                .map(p => p.problemIndex)
+        );
+        for (let i = 0; i < currentProblemIndex; i++) {
+            if (!skippedProblemIndices.has(i)) {
+                totalEstimatedTime += challengeProblems[i].estimated_time_seconds;
+            }
+        }
+
+        // Calculate stars for accuracy
+        let accuracyStars = '';
+        if (accuracyPercentage > 85) {
+            accuracyStars = '⭐';
+        }
+
+        // Calculate stars for time
+        let timeStars = '';
+        if (totalProblems > 0) { // Only calculate time stars if at least one problem was answered
+            if (totalTime < 0.8 * totalEstimatedTime) {
+                timeStars = '⭐⭐';
+            } else if (totalTime >= 0.8 * totalEstimatedTime && totalTime <= 1.4 * totalEstimatedTime) {
+                timeStars = '⭐';
+            }
+        }
 
         showView('results');
 
@@ -503,7 +538,11 @@
             <p>总题数: ${totalProblems}</p>
             <p>正确题数: ${correctCount}</p>
             <p>错误题数: ${incorrectCount}</p>
+            <p>正确率: ${accuracyPercentage.toFixed(0)}%</p>
+            <p>预估用时: ${totalEstimatedTime}s</p>
         `;
+
+        ratingStars.textContent = `${accuracyStars}${timeStars}`;
         
         incorrectList.innerHTML = '';
         if (incorrectCount > 0) {
