@@ -15,6 +15,13 @@
             min-height: 100vh;
             padding: 1rem;
         }
+        
+        @media screen {
+          /* 仅在屏幕上显示时，移除body的默认背景色，交由Tailwind处理 */
+          body.print-view-active {
+            background-color: #ffffff;
+          }
+        }
 
         .container {
             max-width: 700px;
@@ -104,6 +111,74 @@
         .incorrect-problems-header:hover {
             color: #ef4444;
         }
+
+        /* 打印样式 */
+        #printable-problems-container {
+            /* 使用 CSS Columns 实现分栏布局，更加稳定可靠 */
+            column-count: var(--print-columns, 2);
+            column-gap: var(--column-gap, 1.5rem);
+            
+            /* 防止题目被切断 */
+            -webkit-column-break-inside: avoid;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        
+        .printable-problem {
+            font-size: var(--font-size, 1.25rem);
+            margin-bottom: var(--row-gap, 0.5rem);
+        }
+        
+        .problem-text {
+            display: inline-block;
+        }
+
+        #exit-print-view-button, #print-settings-button {
+            opacity: 0.5;
+            transition: opacity 0.2s;
+        }
+        #exit-print-view-button:hover, #print-settings-button:hover {
+            opacity: 1;
+        }
+
+        @media print {
+            body {
+                background-color: #fff;
+            }
+            .container,
+            #settings-modal,
+            #print-settings-modal {
+                display: none !important;
+            }
+            #print-view {
+                display: block !important;
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: auto;
+                padding: 1rem;
+                margin: 0;
+            }
+        }
+        
+        /* New Styles for Drawing Canvas */
+        #keypad-and-canvas-container {
+            position: relative;
+        }
+
+        #drawing-canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.9);
+            z-index: 500;
+            cursor: crosshair;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
     </style>
 </head>
 <body class="bg-gray-100">
@@ -113,6 +188,10 @@
     
     <!-- Main Form View -->
     <div id="main-form-view" class="w-full relative">
+        <!-- New Print Button -->
+        <button id="print-button" class="absolute top-0 right-10 p-2 text-gray-500 hover:text-gray-700 transition-colors duration-300 text-2xl leading-none">
+            🖨️
+        </button>
         <!-- Settings button with emoji icon in top-right corner -->
         <button id="settings-button" class="absolute top-0 right-0 p-2 text-gray-500 hover:text-gray-700 transition-colors duration-300 text-2xl leading-none">
             ⚙️
@@ -157,34 +236,44 @@
         </div>
         
         <!-- Challenge Problem and Input -->
-        <div class="flex flex-col items-center justify-center h-full pt-16">
+        <div class="flex flex-col items-center justify-center h-full">
             <div id="challenge-problem" class="text-5xl font-bold text-gray-800 mb-8"></div>
-            
-            <div class="relative w-full max-w-sm mb-4">
-                <input type="text" id="challenge-answer-input" placeholder="输入你的答案" class="w-full p-4 text-3xl text-center border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-all duration-300">
-                <button id="backspace-button" class="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-500 hover:text-gray-700 transition-colors duration-300">⌫</button>
-            </div>
-            
             <p id="challenge-feedback" class="text-lg font-semibold mb-4"></p>
-
-            <!-- Numeric Keypad -->
-            <div class="keypad-container">
-                <button class="keypad-button" data-value="1">1</button>
-                <button class="keypad-button" data-value="2">2</button>
-                <button class="keypad-button" data-value="3">3</button>
-                <button class="keypad-button" data-value="4">4</button>
-                <button class="keypad-button" data-value="5">5</button>
-                <button class="keypad-button" data-value="6">6</button>
-                <button class="keypad-button" data-value="7">7</button>
-                <button class="keypad-button" data-value="8">8</button>
-                <button class="keypad-button" data-value="9">9</button>
-                <button class="keypad-button" data-value="-" class="col-span-1">-</button>
-                <button class="keypad-button" data-value="0">0</button>
-                <button class="keypad-button" data-value=".">.</button>
+            
+            <!-- New combined container -->
+            <div id="keypad-and-canvas-container" class="relative flex flex-col items-center w-full max-w-sm">
+                <div class="relative w-full mb-4">
+                    <input type="text" id="challenge-answer-input" placeholder="输入你的答案" class="w-full p-4 text-3xl text-center border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-all duration-300">
+                    <button id="backspace-button" class="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-500 hover:text-gray-700 transition-colors duration-300">⌫</button>
+                </div>
+                
+                <div class="keypad-container">
+                    <button class="keypad-button" data-value="1">1</button>
+                    <button class="keypad-button" data-value="2">2</button>
+                    <button class="keypad-button" data-value="3">3</button>
+                    <button class="keypad-button" data-value="4">4</button>
+                    <button class="keypad-button" data-value="5">5</button>
+                    <button class="keypad-button" data-value="6">6</button>
+                    <button class="keypad-button" data-value="7">7</button>
+                    <button class="keypad-button" data-value="8">8</button>
+                    <button class="keypad-button" data-value="9">9</button>
+                    <button class="keypad-button" data-value="-" class="col-span-1">-</button>
+                    <button class="keypad-button" data-value="0">0</button>
+                    <button class="keypad-button" data-value=".">.</button>
+                </div>
+                
+                <!-- Drawing canvas container, overlaying the keypad -->
+                <div id="drawing-canvas-container" class="absolute inset-0 hidden">
+                    <canvas id="drawing-canvas" class="w-full h-full"></canvas>
+                </div>
             </div>
         </div>
         
-        <button id="next-problem-button" class="bg-blue-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-blue-600 transition-colors duration-300 mt-8">下一题</button>
+        <!-- New: Buttons are now in a new div with justify-center -->
+        <div class="flex items-center justify-center gap-4 mt-8">
+            <button id="draft-button" class="bg-gray-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-gray-600 transition-colors duration-300">草稿</button>
+            <button id="next-problem-button" class="bg-blue-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-blue-600 transition-colors duration-300">下一题</button>
+        </div>
     </div>
     
     <!-- Challenge Results View -->
@@ -197,6 +286,22 @@
             <ul id="incorrect-list" class="list-disc list-inside space-y-2 hidden"></ul>
         </div>
         <button id="restart-button" class="bg-green-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-green-600 transition-colors duration-300 mt-8">重新开始</button>
+    </div>
+
+    <!-- New Print View (now inside app-container) -->
+    <div id="print-view" class="hidden w-full flex-col">
+        <div class="relative w-full text-center p-4">
+            <button id="print-settings-button" class="absolute top-2 right-12 text-gray-500 hover:text-gray-700 transition-colors duration-300 text-2xl leading-none w-8 h-8">
+                ⚙️
+            </button>
+            <button id="exit-print-view-button" class="absolute top-2 right-2 p-2 bg-gray-300 text-gray-800 rounded-full hover:bg-gray-400 transition-colors duration-300 text-sm w-8 h-8 flex items-center justify-center">
+                ❌
+            </button>
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">题目打印版</h2>
+            <div id="printable-problems-container" class="p-4">
+                <!-- Problems will be inserted here -->
+            </div>
+        </div>
     </div>
 </div>
 
@@ -216,19 +321,61 @@
     </div>
 </div>
 
+<!-- Print Settings Modal -->
+<div id="print-settings-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <h2 class="text-xl font-bold mb-4">打印设置</h2>
+        <div class="flex flex-col gap-4">
+            <div>
+                <label for="print-problems-per-column" class="text-sm font-medium text-gray-700">每列题目数: <span id="print-problems-per-column-value">10</span></label>
+                <div class="flex items-center gap-2">
+                    <input type="range" id="print-problems-per-column" min="1" max="50" value="10" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <input type="number" id="print-problems-per-column-text" min="1" max="50" value="10" class="w-16 p-1 border rounded-md text-center">
+                </div>
+            </div>
+            <div>
+                <label for="print-font-size" class="text-sm font-medium text-gray-700">字体大小(rem): <span id="print-font-size-value">1.25</span></label>
+                <div class="flex items-center gap-2">
+                    <input type="range" id="print-font-size" min="0.8" max="2.0" step="0.05" value="1.25" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <input type="number" id="print-font-size-text" min="0.8" max="2.0" step="0.05" value="1.25" class="w-16 p-1 border rounded-md text-center">
+                </div>
+            </div>
+            <div>
+                <label for="print-row-gap" class="text-sm font-medium text-gray-700">行间距(rem): <span id="print-row-gap-value">0.5</span></label>
+                <div class="flex items-center gap-2">
+                    <input type="range" id="print-row-gap" min="0" max="2" step="0.1" value="0.5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <input type="number" id="print-row-gap-text" min="0" max="2" step="0.1" value="0.5" class="w-16 p-1 border rounded-md text-center">
+                </div>
+            </div>
+            <div>
+                <label for="print-column-gap" class="text-sm font-medium text-gray-700">列间距(rem): <span id="print-column-gap-value">1.5</span></label>
+                <div class="flex items-center gap-2">
+                    <input type="range" id="print-column-gap" min="0" max="6" step="0.1" value="1.5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <input type="number" id="print-column-gap-text" min="0" max="6" step="0.1" value="1.5" class="w-16 p-1 border rounded-md text-center">
+                </div>
+            </div>
+        </div>
+        <button id="close-print-modal-button" class="bg-blue-500 text-white font-bold py-2 px-4 rounded-lg shadow-lg hover:bg-blue-600 transition-colors duration-300 mt-4">关闭</button>
+    </div>
+</div>
+
+
 <script>
     // Constants and DOM elements
     const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent';
+    const body = document.body;
     const appContainer = document.getElementById('app-container');
     const mainFormView = document.getElementById('main-form-view');
     const standardProblemsView = document.getElementById('standard-problems-view');
     const challengeModeView = document.getElementById('challenge-mode-view');
     const resultsView = document.getElementById('results-view');
+    const printView = document.getElementById('print-view');
     const problemTypeInput = document.getElementById('problem-type-input');
     const problemCountInput = document.getElementById('problem-count');
     const generateButton = document.getElementById('generate-button');
     const clearButton = document.getElementById('clear-button');
     const loadingSpinner = document.getElementById('loading-spinner');
+    const printButton = document.getElementById('print-button');
     const settingsButton = document.getElementById('settings-button');
     const settingsModal = document.getElementById('settings-modal');
     const apiKeyInput = document.getElementById('api-key-input');
@@ -253,6 +400,35 @@
     const incorrectList = document.getElementById('incorrect-list');
     const restartButton = document.getElementById('restart-button');
     const incorrectProblemsSection = document.getElementById('incorrect-problems-section');
+    const exitPrintViewButton = document.getElementById('exit-print-view-button');
+    const printableProblemsContainer = document.getElementById('printable-problems-container');
+    const printSettingsButton = document.getElementById('print-settings-button');
+    const printSettingsModal = document.getElementById('print-settings-modal');
+    const closePrintModalButton = document.getElementById('close-print-modal-button');
+
+    // Print Settings Controls
+    const printProblemsPerColumnInput = document.getElementById('print-problems-per-column');
+    const printProblemsPerColumnValue = document.getElementById('print-problems-per-column-value');
+    const printProblemsPerColumnText = document.getElementById('print-problems-per-column-text');
+    const printFontSizeInput = document.getElementById('print-font-size');
+    const printFontSizeValue = document.getElementById('print-font-size-value');
+    const printFontSizeText = document.getElementById('print-font-size-text');
+    const printRowGapInput = document.getElementById('print-row-gap');
+    const printRowGapValue = document.getElementById('print-row-gap-value');
+    const printRowGapText = document.getElementById('print-row-gap-text');
+    const printColumnGapInput = document.getElementById('print-column-gap');
+    const printColumnGapValue = document.getElementById('print-column-gap-value');
+    const printColumnGapText = document.getElementById('print-column-gap-text');
+    
+    // New: Drawing related elements
+    const draftButton = document.getElementById('draft-button');
+    const drawingCanvasContainer = document.getElementById('drawing-canvas-container');
+    const drawingCanvas = document.getElementById('drawing-canvas');
+    const keypadAndCanvasContainer = document.getElementById('keypad-and-canvas-container');
+    let ctx = drawingCanvas.getContext('2d');
+    let isDrawing = false;
+    let lastX = 0;
+    let lastY = 0;
 
     // State variables for Challenge Mode
     let challengeProblems = [];
@@ -261,6 +437,7 @@
     let incorrectProblems = [];
     let startTime = 0;
     let timerInterval = null;
+    let currentGeneratedProblems = [];
 
     // Load API Key from localStorage and checkbox state on initial load
     let userApiKey = localStorage.getItem('geminiApiKey') || '';
@@ -268,27 +445,30 @@
     challengeModeCheckbox.checked = localStorage.getItem('challengeMode') === 'true';
 
     /**
-     * Toggles the visibility of different UI views.
-     * @param {string} viewId - The ID of the view to show ('main', 'standard', 'challenge', 'results').
+     * Hides all main view containers.
+     */
+    function hideAllViews() {
+        const views = [mainFormView, standardProblemsView, challengeModeView, resultsView, printView];
+        views.forEach(view => view.classList.add('hidden'));
+    }
+
+    /**
+     * Shows a specific view.
+     * @param {string} viewId - The ID of the view to show ('main', 'standard', 'challenge', 'results', 'print').
      */
     function showView(viewId) {
-        const views = {
-            'main': mainFormView,
-            'standard': standardProblemsView,
-            'challenge': challengeModeView,
-            'results': resultsView
-        };
-        // Reset all views to hidden
-        Object.values(views).forEach(view => view.classList.add('hidden'));
-        
-        // Show the requested view
-        if (views[viewId]) {
-            views[viewId].classList.remove('hidden');
-        }
-
-        // Special case for standard view: keep main form visible
-        if (viewId === 'standard') {
+        hideAllViews();
+        if (viewId === 'main') {
             mainFormView.classList.remove('hidden');
+            if (currentGeneratedProblems.length > 0) {
+                standardProblemsView.classList.remove('hidden');
+            }
+        } else if (viewId === 'challenge') {
+            challengeModeView.classList.remove('hidden');
+        } else if (viewId === 'results') {
+            resultsView.classList.remove('hidden');
+        } else if (viewId === 'print') {
+            printView.classList.remove('hidden');
         }
     }
 
@@ -357,6 +537,11 @@
             }
 
             const problems = JSON.parse(jsonText);
+            currentGeneratedProblems = problems;
+            
+            // Fix: Update the problem count input with the actual number of problems generated
+            problemCountInput.value = problems.length;
+
             if (challengeModeCheckbox.checked) {
                 startChallengeMode(problems);
             } else {
@@ -365,7 +550,7 @@
         } catch (error) {
             console.error('生成题目失败:', error);
             standardProblemsView.innerHTML = `<p class="text-red-500 font-semibold">无法生成题目。${error.message}</p>`;
-            showView('standard');
+            showView('main');
         } finally {
             loadingSpinner.style.display = 'none';
             generateButton.disabled = false;
@@ -401,7 +586,7 @@
             button.addEventListener('click', checkAnswer);
         });
 
-        showView('standard');
+        showView('main');
     }
 
     /**
@@ -465,6 +650,10 @@
             endChallengeMode();
             return;
         }
+        // Ensure drawing canvas is hidden and cleared when a new problem is rendered
+        drawingCanvasContainer.classList.add('hidden');
+        draftButton.textContent = '草稿';
+        clearCanvas();
 
         const problem = challengeProblems[currentProblemIndex];
         challengeProblem.textContent = problem.question;
@@ -540,6 +729,10 @@
                 timeStars = '⭐';
             }
         }
+        
+        // Ensure drawing canvas is hidden and cleared when the challenge ends
+        drawingCanvasContainer.classList.add('hidden');
+        clearCanvas();
 
         showView('results');
 
@@ -568,6 +761,121 @@
         }
     }
 
+    /**
+     * Prepares the view for printing.
+     */
+    function prepareForPrint() {
+        if (!currentGeneratedProblems || currentGeneratedProblems.length === 0) {
+            // Use a simple modal-like alert for now
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal-content text-center">
+                    <p>请先生成题目再打印！</p>
+                    <button class="bg-blue-500 text-white font-bold py-2 px-4 rounded-lg mt-4" onclick="this.closest('.modal-overlay').remove()">关闭</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            return;
+        }
+
+        // 进入打印视图时，移除body的背景色
+        body.classList.remove('bg-gray-100');
+        body.classList.add('print-view-active');
+        renderPrintableProblems();
+        showView('print');
+    }
+    
+    /**
+     * Renders problems into the printable container and applies print styles.
+     */
+    function renderPrintableProblems() {
+        printableProblemsContainer.innerHTML = '';
+        
+        // Apply styles based on settings
+        updatePrintStyles();
+        
+        // Add printable problems
+        currentGeneratedProblems.forEach(problem => {
+            const problemElement = document.createElement('div');
+            // Check if the question ends with '?' and remove it for printing
+            const questionText = problem.question.endsWith('？') ? problem.question.slice(0, -1) : problem.question;
+            problemElement.className = 'printable-problem';
+            // 添加一个不换行的问题文本容器，确保题目不被拆分
+            problemElement.innerHTML = `<span class="problem-text">${questionText}</span>`;
+            printableProblemsContainer.appendChild(problemElement);
+        });
+    }
+
+    /**
+     * Applies CSS custom properties for print styles from the modal settings.
+     */
+    function updatePrintStyles() {
+        const problemsPerColumn = parseInt(printProblemsPerColumnInput.value);
+        const fontSize = printFontSizeInput.value;
+        const rowGap = printRowGapInput.value;
+        const columnGap = printColumnGapInput.value;
+
+        // 设置 CSS 变量，让 CSS 规则自动生效
+        printableProblemsContainer.style.setProperty('--print-columns', Math.ceil(currentGeneratedProblems.length / problemsPerColumn));
+        printableProblemsContainer.style.setProperty('--font-size', `${fontSize}rem`);
+        printableProblemsContainer.style.setProperty('--row-gap', `${rowGap}rem`);
+        printableProblemsContainer.style.setProperty('--column-gap', `${columnGap}rem`);
+    }
+
+    // Function to sync slider and text box inputs
+    function setupSync(slider, textInput, valueSpan, callback) {
+        slider.addEventListener('input', (event) => {
+            textInput.value = event.target.value;
+            valueSpan.textContent = event.target.value;
+            if (callback) callback();
+        });
+
+        textInput.addEventListener('input', (event) => {
+            const val = parseFloat(event.target.value);
+            if (!isNaN(val) && val >= parseFloat(slider.min) && val <= parseFloat(slider.max)) {
+                slider.value = val;
+                valueSpan.textContent = val;
+                if (callback) callback();
+            }
+        });
+    }
+    
+    // Drawing Logic Functions
+    function clearCanvas() {
+        ctx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+    }
+    
+    function draw(e) {
+        if (!isDrawing) return;
+        
+        const rect = drawingCanvas.getBoundingClientRect();
+        let clientX, clientY;
+
+        // Handle both mouse and touch events
+        if (e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX;
+            clientY = e.touches[0].clientY;
+        } else {
+            clientX = e.clientX;
+            clientY = e.clientY;
+        }
+        
+        // Convert to canvas coordinates
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        [lastX, lastY] = [x, y];
+    }
+    
+    // Set drawing style once
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
     // Event listeners
     generateButton.addEventListener('click', () => {
         const userProblemType = problemTypeInput.value.trim() || '简单的数学';
@@ -576,13 +884,14 @@
             generateProblems(userProblemType, count);
         } else {
             standardProblemsView.innerHTML = '<p class="text-red-500 font-semibold">请输入一个介于1到50之间的数字。</p>';
-            showView('standard');
+            showView('main');
         }
     });
 
     clearButton.addEventListener('click', () => {
         standardProblemsView.innerHTML = '';
-        standardProblemsView.classList.add('hidden');
+        currentGeneratedProblems = [];
+        showView('main');
     });
 
     settingsButton.addEventListener('click', () => {
@@ -601,10 +910,7 @@
             localStorage.setItem('challengeMode', challengeModeCheckbox.checked);
             settingsFeedback.textContent = "API Key和设置已保存！";
             settingsFeedback.className = "mt-2 text-sm font-semibold text-green-500";
-            setTimeout(() => {
-                settingsModal.classList.add('hidden');
-                settingsFeedback.textContent = "";
-            }, 1500);
+            settingsModal.classList.add('hidden'); // Immediately close the modal
         } else {
             settingsFeedback.textContent = "API Key不能为空。";
             settingsFeedback.className = "mt-2 text-sm font-semibold text-red-500";
@@ -647,6 +953,77 @@
     incorrectProblemsHeader.addEventListener('click', () => {
         incorrectList.classList.toggle('hidden');
     });
+
+    // Print button event listeners
+    printButton.addEventListener('click', prepareForPrint);
+    exitPrintViewButton.addEventListener('click', () => {
+        showView('main');
+        // 退出打印视图时，恢复body的背景色
+        body.classList.remove('print-view-active');
+        body.classList.add('bg-gray-100');
+    });
+    
+    // Print settings modal listeners
+    printSettingsButton.addEventListener('click', () => {
+        printSettingsModal.classList.remove('hidden');
+    });
+
+    closePrintModalButton.addEventListener('click', () => {
+        printSettingsModal.classList.add('hidden');
+    });
+    
+    // Set up sync for all print settings controls
+    setupSync(printProblemsPerColumnInput, printProblemsPerColumnText, printProblemsPerColumnValue, renderPrintableProblems);
+    setupSync(printFontSizeInput, printFontSizeText, printFontSizeValue, renderPrintableProblems);
+    setupSync(printRowGapInput, printRowGapText, printRowGapValue, renderPrintableProblems);
+    setupSync(printColumnGapInput, printColumnGapText, printColumnGapValue, renderPrintableProblems);
+    
+    // New: Draft button event listener
+    draftButton.addEventListener('click', () => {
+        if (drawingCanvasContainer.classList.contains('hidden')) {
+            // Show canvas and adjust layout
+            drawingCanvasContainer.classList.remove('hidden');
+            drawingCanvas.width = keypadAndCanvasContainer.offsetWidth;
+            drawingCanvas.height = keypadAndCanvasContainer.offsetHeight;
+            clearCanvas();
+            draftButton.textContent = '关闭草稿';
+        } else {
+            // Hide canvas and restore layout
+            drawingCanvasContainer.classList.add('hidden');
+            clearCanvas();
+            draftButton.textContent = '草稿';
+        }
+    });
+
+    // New: Drawing canvas event listeners
+    drawingCanvas.addEventListener('mousedown', (e) => {
+        isDrawing = true;
+        const rect = drawingCanvas.getBoundingClientRect();
+        [lastX, lastY] = [e.clientX - rect.left, e.clientY - rect.top];
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+    });
+    drawingCanvas.addEventListener('mousemove', draw);
+    drawingCanvas.addEventListener('mouseup', () => isDrawing = false);
+    drawingCanvas.addEventListener('mouseout', () => isDrawing = false);
+
+    // New: Touch event listeners for drawing
+    drawingCanvas.addEventListener('touchstart', (e) => {
+        e.preventDefault(); // Prevent scrolling
+        isDrawing = true;
+        const rect = drawingCanvas.getBoundingClientRect();
+        const touch = e.touches[0];
+        [lastX, lastY] = [touch.clientX - rect.left, touch.clientY - rect.top];
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+    });
+    drawingCanvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        draw(e);
+    });
+    drawingCanvas.addEventListener('touchend', () => isDrawing = false);
+    drawingCanvas.addEventListener('touchcancel', () => isDrawing = false);
+
 </script>
 </body>
 </html>
