@@ -168,12 +168,16 @@
         }
 
         #drawing-canvas-container {
-            //width: 100%;
             height: 330px;
             background-color: rgba(255, 255, 255, 0.9);
             cursor: crosshair;
             border-radius: 0.75rem;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* 核心修正：添加 touch-action: none; 来阻止默认的触摸手势（例如滚动） */
+        #drawing-canvas {
+            touch-action: none;
         }
     </style>
 </head>
@@ -238,7 +242,6 @@
                 <input type="text" id="challenge-answer-input" placeholder="输入你的答案" class="w-full p-4 text-3xl text-center border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-all duration-300">
                 <button id="backspace-button" class="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-500 hover:text-gray-700 transition-colors duration-300">⌫</button>
             </div>
-                
             <p id="challenge-feedback" class="text-lg font-semibold mb-4"></p>
             
             <!-- New combined container -->
@@ -304,9 +307,10 @@
 <!-- Settings Modal -->
 <div id="settings-modal" class="modal-overlay hidden">
     <div class="modal-content">
-        <h2 class="text-xl font-bold mb-4">设置 API Key</h2>
-        <p class="text-gray-600 mb-2 text-sm">请输入你的 Gemini API Key。它将保存在你的浏览器中。</p>
-        <input type="text" id="api-key-input" placeholder="在这里输入你的 API Key" class="w-full p-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-all duration-300">
+        <h2 class="text-xl font-bold mb-4">设置</h2>
+        <p class="text-gray-600 mb-2 text-sm">请输入您的 Gemini API Key。</p>
+        <input type="text" id="api-key-input" placeholder="在这里输入您的 API Key" class="w-full p-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-all duration-300">
+        
         <div class="flex items-center mt-4">
             <input type="checkbox" id="challenge-mode-checkbox" class="h-4 w-4 text-blue-600 rounded">
             <label for="challenge-mode-checkbox" class="ml-2 text-sm font-medium text-gray-700">启用闯关模式</label>
@@ -416,7 +420,7 @@
     const printColumnGapValue = document.getElementById('print-column-gap-value');
     const printColumnGapText = document.getElementById('print-column-gap-text');
     
-    // New: Drawing related elements
+    // Drawing related elements
     const draftButton = document.getElementById('draft-button');
     const drawingCanvasContainer = document.getElementById('drawing-canvas-container');
     const drawingCanvas = document.getElementById('drawing-canvas');
@@ -435,7 +439,7 @@
     let timerInterval = null;
     let currentGeneratedProblems = [];
 
-    // Load API Key from localStorage and checkbox state on initial load
+    // Load API Key from localStorage on initial load
     let userApiKey = localStorage.getItem('geminiApiKey') || '';
     apiKeyInput.value = userApiKey;
     challengeModeCheckbox.checked = localStorage.getItem('challengeMode') === 'true';
@@ -484,7 +488,7 @@
         loadingSpinner.style.display = 'block';
         generateButton.disabled = true;
 
-        const prompt = `生成 ${count} 道${userProblemType}数学题。请以 JSON 数组格式返回，每个对象包含 'question'、'answer' 和 'estimated_time_seconds' 三个字段。答案为数字，estimated_time_seconds 预估普通学生做当前题目所需的时间，以秒计。例如：[{"question": "5 + 3 = ?", "answer": 8, "estimated_time_seconds": 5}, {"question": "10 - 4 = ?", "answer": 6, "estimated_time_seconds": 6}]`;
+        const prompt = `请生成 ${count} 道${userProblemType}数学题。请以 JSON 数组格式返回，每个对象包含 'question'、'answer' 和 'estimated_time_seconds' 三个字段。答案为数字，estimated_time_seconds 预估当前学生做当前题目所需的时间，以秒计。例如：[{"question": "5 + 3 = ?", "answer": 8, "estimated_time_seconds": 5}, {"question": "10 - 4 = ?", "answer": 6, "estimated_time_seconds": 6}]`;
 
         const payload = {
             contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -842,30 +846,6 @@
         ctx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
     }
     
-    function draw(e) {
-        if (!isDrawing) return;
-        
-        const rect = drawingCanvas.getBoundingClientRect();
-        let clientX, clientY;
-
-        // Handle both mouse and touch events
-        if (e.touches && e.touches.length > 0) {
-            clientX = e.touches[0].clientX;
-            clientY = e.touches[0].clientY;
-        } else {
-            clientX = e.clientX;
-            clientY = e.clientY;
-        }
-        
-        // Convert to canvas coordinates
-        const x = clientX - rect.left;
-        const y = clientY - rect.top;
-
-        ctx.lineTo(x, y);
-        ctx.stroke();
-        [lastX, lastY] = [x, y];
-    }
-    
     // Set drawing style once
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 2;
@@ -979,8 +959,8 @@
         if (drawingCanvasContainer.classList.contains('hidden')) {
             // Show canvas and adjust layout
             drawingCanvasContainer.classList.remove('hidden');
-            drawingCanvas.width = keypadAndCanvasContainer.offsetWidth;
-            drawingCanvas.height = keypadAndCanvasContainer.offsetHeight;
+            drawingCanvas.width = drawingCanvasContainer.offsetWidth;
+            drawingCanvas.height = drawingCanvasContainer.offsetHeight;
             clearCanvas();
             draftButton.textContent = '关闭草稿';
         } else {
@@ -990,35 +970,40 @@
             draftButton.textContent = '草稿';
         }
     });
-
-    // New: Drawing canvas event listeners
-    drawingCanvas.addEventListener('mousedown', (e) => {
+    
+    // --- 核心修正：添加 event.preventDefault() ---
+    drawingCanvas.addEventListener('pointerdown', (e) => {
+        // 阻止默认行为，防止页面滚动或缩放
+        e.preventDefault(); 
+        if (e.pointerType !== 'pen') return;
+        
         isDrawing = true;
         const rect = drawingCanvas.getBoundingClientRect();
         [lastX, lastY] = [e.clientX - rect.left, e.clientY - rect.top];
         ctx.beginPath();
         ctx.moveTo(lastX, lastY);
     });
-    drawingCanvas.addEventListener('mousemove', draw);
-    drawingCanvas.addEventListener('mouseup', () => isDrawing = false);
-    drawingCanvas.addEventListener('mouseout', () => isDrawing = false);
 
-    // New: Touch event listeners for drawing
-    drawingCanvas.addEventListener('touchstart', (e) => {
-        e.preventDefault(); // Prevent scrolling
-        isDrawing = true;
-        const rect = drawingCanvas.getBoundingClientRect();
-        const touch = e.touches[0];
-        [lastX, lastY] = [touch.clientX - rect.left, touch.clientY - rect.top];
-        ctx.beginPath();
-        ctx.moveTo(lastX, lastY);
-    });
-    drawingCanvas.addEventListener('touchmove', (e) => {
+    drawingCanvas.addEventListener('pointermove', (e) => {
+        if (!isDrawing) return;
+        // 阻止默认行为，防止页面滚动或缩放
         e.preventDefault();
-        draw(e);
+        
+        if (e.pointerType !== 'pen') return;
+
+        const rect = drawingCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        [lastX, lastY] = [x, y];
     });
-    drawingCanvas.addEventListener('touchend', () => isDrawing = false);
-    drawingCanvas.addEventListener('touchcancel', () => isDrawing = false);
+
+    // 在指针抬起或离开时结束绘图
+    drawingCanvas.addEventListener('pointerup', () => isDrawing = false);
+    drawingCanvas.addEventListener('pointerout', () => isDrawing = false);
+    drawingCanvas.addEventListener('pointercancel', () => isDrawing = false);
 
 </script>
 </body>
