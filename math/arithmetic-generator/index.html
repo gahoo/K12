@@ -315,6 +315,13 @@
             <input type="checkbox" id="challenge-mode-checkbox" class="h-4 w-4 text-blue-600 rounded">
             <label for="challenge-mode-checkbox" class="ml-2 text-sm font-medium text-gray-700">启用闯关模式</label>
         </div>
+
+        <!-- New: Touch mode setting -->
+        <div class="flex items-center mt-4">
+            <input type="checkbox" id="touch-mode-checkbox" class="h-4 w-4 text-blue-600 rounded">
+            <label for="touch-mode-checkbox" class="ml-2 text-sm font-medium text-gray-700">启用所有触控设备 (默认仅手写笔)</label>
+        </div>
+
         <button id="save-key-button" class="bg-blue-500 text-white font-bold py-2 px-4 rounded-lg shadow-lg hover:bg-blue-600 transition-colors duration-300 mt-4">保存</button>
         <button id="close-modal-button" class="bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg shadow-lg hover:bg-gray-400 transition-colors duration-300 mt-4 ml-2">关闭</button>
         <p id="settings-feedback" class="mt-2 text-sm font-semibold"></p>
@@ -384,6 +391,7 @@
     const settingsFeedback = document.getElementById('settings-feedback');
     const promptBadgesContainer = document.getElementById('prompt-badges-container');
     const challengeModeCheckbox = document.getElementById('challenge-mode-checkbox');
+    const touchModeCheckbox = document.getElementById('touch-mode-checkbox');
 
     // Challenge Mode UI Elements
     const challengeTimer = document.getElementById('challenge-timer');
@@ -439,10 +447,14 @@
     let timerInterval = null;
     let currentGeneratedProblems = [];
 
-    // Load API Key from localStorage on initial load
+    // Load settings from localStorage on initial load
     let userApiKey = localStorage.getItem('geminiApiKey') || '';
+    let challengeModeEnabled = localStorage.getItem('challengeMode') === 'true';
+    let touchModeEnabled = localStorage.getItem('touchMode') === 'true';
+
     apiKeyInput.value = userApiKey;
-    challengeModeCheckbox.checked = localStorage.getItem('challengeMode') === 'true';
+    challengeModeCheckbox.checked = challengeModeEnabled;
+    touchModeCheckbox.checked = touchModeEnabled;
 
     /**
      * Hides all main view containers.
@@ -884,6 +896,7 @@
         if (userApiKey) {
             localStorage.setItem('geminiApiKey', userApiKey);
             localStorage.setItem('challengeMode', challengeModeCheckbox.checked);
+            localStorage.setItem('touchMode', touchModeCheckbox.checked);
             settingsFeedback.textContent = "API Key和设置已保存！";
             settingsFeedback.className = "mt-2 text-sm font-semibold text-green-500";
             settingsModal.classList.add('hidden'); // Immediately close the modal
@@ -971,11 +984,12 @@
         }
     });
     
-    // --- 核心修正：添加 event.preventDefault() ---
+    // --- 核心修正：添加 event.preventDefault() 和触控模式切换逻辑 ---
     drawingCanvas.addEventListener('pointerdown', (e) => {
         // 阻止默认行为，防止页面滚动或缩放
         e.preventDefault(); 
-        if (e.pointerType !== 'pen') return;
+        // 根据 touchModeCheckbox 的当前状态检查事件类型
+        if (e.pointerType !== 'pen' && !touchModeCheckbox.checked) return;
         
         isDrawing = true;
         const rect = drawingCanvas.getBoundingClientRect();
@@ -989,7 +1003,8 @@
         // 阻止默认行为，防止页面滚动或缩放
         e.preventDefault();
         
-        if (e.pointerType !== 'pen') return;
+        // 根据 touchModeCheckbox 的当前状态检查事件类型
+        if (e.pointerType !== 'pen' && !touchModeCheckbox.checked) return;
 
         const rect = drawingCanvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
