@@ -725,6 +725,10 @@
                 totalEstimatedTime += challengeProblems[i].estimated_time_seconds;
             }
         }
+        
+        // Calculate the number of answered problems for average time calculation
+        const answeredProblemsCount = totalProblems - skippedProblemIndices.size;
+        const averageTime = answeredProblemsCount > 0 ? (totalTime / answeredProblemsCount).toFixed(1) : 0;
 
         // Calculate stars for accuracy
         let accuracyStars = '';
@@ -750,7 +754,8 @@
 
         resultsSummary.innerHTML = `
             <p class="font-bold">正确率: ${correctCount}/${totalProblems} (${accuracyPercentage.toFixed(0)}%)</p>
-            <p>总用时: ${totalTime}s | 预估用时: ${totalEstimatedTime}s</p>
+            <p>总用时: ${totalTime}s | 平均用时: ${averageTime}s</p>
+            <p>预估用时: ${totalEstimatedTime}s</p>
         `;
 
         ratingStars.textContent = `${accuracyStars}${timeStars}`;
