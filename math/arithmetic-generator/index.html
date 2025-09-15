@@ -38,20 +38,20 @@
             text-align: center;
         }
 
-        #loading-spinner {
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #3b82f6;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-            margin: 2rem auto;
-            display: none;
-        }
+        
 
         @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
+        }
+
+        @keyframes breathing {
+            from { background-color: #22c55e; } /* Tailwind green-500 */
+            to { background-color: #16a34a; }   /* Tailwind green-600 */
+        }
+
+        #generate-button.is-loading {
+            animation: breathing 1.5s ease-in-out infinite alternate;
         }
 
         .modal-overlay {
@@ -230,7 +230,6 @@
     
     <!-- Standard Problems View (for non-challenge mode) -->
     <div id="standard-problems-view" class="w-full flex flex-col gap-6">
-        <div id="loading-spinner"></div>
     </div>
     
     <!-- Challenge Mode View -->
@@ -393,7 +392,6 @@
     const problemCountInput = document.getElementById('problem-count');
     const generateButton = document.getElementById('generate-button');
     const clearButton = document.getElementById('clear-button');
-    const loadingSpinner = document.getElementById('loading-spinner');
     const printButton = document.getElementById('print-button');
     const settingsButton = document.getElementById('settings-button');
     const settingsModal = document.getElementById('settings-modal');
@@ -493,9 +491,7 @@
         hideAllViews();
         if (viewId === 'main') {
             mainFormView.classList.remove('hidden');
-            if (currentGeneratedProblems.length > 0) {
-                standardProblemsView.classList.remove('hidden');
-            }
+            standardProblemsView.classList.remove('hidden');
         } else if (viewId === 'challenge') {
             challengeModeView.classList.remove('hidden');
         } else if (viewId === 'results') {
@@ -518,8 +514,9 @@
         }
 
         standardProblemsView.innerHTML = '';
-        loadingSpinner.style.display = 'block';
+        loadingSpinner.style.display = 'none'; // Hide the general spinner
         generateButton.disabled = true;
+        generateButton.classList.add('is-loading');
 
         const studentAge = studentAgeInput.value || '8';
         const prompt = `请生成 ${count} 道${userProblemType}数学题。请以 JSON 数组格式返回，每个对象包含 'question'、'answer' 和 'estimated_time_seconds' 三个字段。答案为数字，estimated_time_seconds 预估${studentAge}岁孩子做当前题目所需的时间，以秒计，注意不要因为年龄而调整题目难度，只调整预估时间。例如：[{"question": "5 + 3 = ?", "answer": 8, "estimated_time_seconds": 35}, {"question": "10 - 4 = ?", "answer": 6, "estimated_time_seconds": 36}]`;
@@ -586,8 +583,8 @@
             standardProblemsView.innerHTML = `<p class="text-red-500 font-semibold">无法生成题目。${error.message}</p>`;
             showView('main');
         } finally {
-            loadingSpinner.style.display = 'none';
             generateButton.disabled = false;
+            generateButton.classList.remove('is-loading');
         }
     }
 
@@ -597,7 +594,6 @@
      */
     function renderProblems(problems) {
         standardProblemsView.innerHTML = '';
-        loadingSpinner.style.display = 'none';
         problems.forEach((problem, index) => {
             const problemElement = document.createElement('div');
             problemElement.className = 'w-full flex flex-col sm:flex-row items-center justify-between p-4 bg-gray-50 rounded-lg shadow-md mb-4';
@@ -756,7 +752,7 @@
         // Calculate stars for accuracy
         let accuracyStars = '';
         if (accuracyPercentage > 85) {
-            accuracyStars = '⭐';
+            accuracyStars = '🌟';
         }
 
         // Calculate stars for time
@@ -764,7 +760,7 @@
         if (totalProblems > 0) { // Only calculate time stars if at least one problem was answered
             if (totalTime < 0.8 * totalEstimatedTime) {
                 timeStars = '⭐⭐';
-            } else if (totalTime >= 0.8 * totalEstimatedTime && totalTime <= 1.4 * totalEstimatedTime) {
+            } else if (totalTime >= 0.8 * totalEstimatedTime && totalTime <= 1.6 * totalEstimatedTime) {
                 timeStars = '⭐';
             }
         }
