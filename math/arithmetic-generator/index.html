@@ -216,6 +216,7 @@
         <div id="prompt-badges-container" class="flex flex-wrap justify-center gap-2 mb-6 text-sm text-gray-700">
             <span class="bg-gray-200 rounded-full px-3 py-1 cursor-pointer hover:bg-gray-300 transition-colors duration-300">两位数加减法</span>
             <span class="bg-gray-200 rounded-full px-3 py-1 cursor-pointer hover:bg-gray-300 transition-colors duration-300">两位数进位退位加减法</span>
+            <span class="bg-gray-200 rounded-full px-3 py-1 cursor-pointer hover:bg-gray-300 transition-colors duration-300">贴近生活的两位数加减法应用题</span>
             <span class="bg-gray-200 rounded-full px-3 py-1 cursor-pointer hover:bg-gray-300 transition-colors duration-300">九九乘法表</span>
             <span class="bg-gray-200 rounded-full px-3 py-1 cursor-pointer hover:bg-gray-300 transition-colors duration-300">加减混合运算</span>
             <span class="bg-gray-200 rounded-full px-3 py-1 cursor-pointer hover:bg-gray-300 transition-colors duration-300">四则混合运算</span>
@@ -514,7 +515,6 @@
         }
 
         standardProblemsView.innerHTML = '';
-        loadingSpinner.style.display = 'none'; // Hide the general spinner
         generateButton.disabled = true;
         generateButton.classList.add('is-loading');
 
