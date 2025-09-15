@@ -318,6 +318,11 @@
         <p class="text-gray-600 mb-2 text-sm">请输入您的 Gemini API Key。</p>
         <input type="text" id="api-key-input" placeholder="在这里输入您的 API Key" class="w-full p-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-all duration-300">
         
+        <div class="mt-4">
+            <label for="student-age-input" class="block text-sm font-medium text-gray-700">学生年龄</label>
+            <input type="number" id="student-age-input" value="8" min="3" max="18" class="w-full p-2 mt-1 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-all duration-300">
+        </div>
+
         <div class="flex items-center mt-4">
             <input type="checkbox" id="challenge-mode-checkbox" class="h-4 w-4 text-blue-600 rounded">
             <label for="challenge-mode-checkbox" class="ml-2 text-sm font-medium text-gray-700">启用闯关模式</label>
@@ -393,6 +398,7 @@
     const settingsButton = document.getElementById('settings-button');
     const settingsModal = document.getElementById('settings-modal');
     const apiKeyInput = document.getElementById('api-key-input');
+    const studentAgeInput = document.getElementById('student-age-input');
     const saveKeyButton = document.getElementById('save-key-button');
     const closeModalButton = document.getElementById('close-modal-button');
     const settingsFeedback = document.getElementById('settings-feedback');
@@ -465,9 +471,11 @@
     // Load settings from localStorage on initial load
     let userApiKey = localStorage.getItem('geminiApiKey') || '';
     let challengeModeEnabled = localStorage.getItem('challengeMode') === 'true';
+    let studentAge = localStorage.getItem('studentAge') || '8';
 
     apiKeyInput.value = userApiKey;
     challengeModeCheckbox.checked = challengeModeEnabled;
+    studentAgeInput.value = studentAge;
 
     /**
      * Hides all main view containers.
@@ -513,7 +521,8 @@
         loadingSpinner.style.display = 'block';
         generateButton.disabled = true;
 
-        const prompt = `请生成 ${count} 道${userProblemType}数学题。请以 JSON 数组格式返回，每个对象包含 'question'、'answer' 和 'estimated_time_seconds' 三个字段。答案为数字，estimated_time_seconds 预估当前学生做当前题目所需的时间，以秒计。例如：[{"question": "5 + 3 = ?", "answer": 8, "estimated_time_seconds": 5}, {"question": "10 - 4 = ?", "answer": 6, "estimated_time_seconds": 6}]`;
+        const studentAge = studentAgeInput.value || '8';
+        const prompt = `请生成 ${count} 道${userProblemType}数学题。请以 JSON 数组格式返回，每个对象包含 'question'、'answer' 和 'estimated_time_seconds' 三个字段。答案为数字，estimated_time_seconds 预估${studentAge}岁孩子做当前题目所需的时间，以秒计，注意不要因为年龄而调整题目难度，只调整预估时间。例如：[{"question": "5 + 3 = ?", "answer": 8, "estimated_time_seconds": 35}, {"question": "10 - 4 = ?", "answer": 6, "estimated_time_seconds": 36}]`;
 
         const payload = {
             contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -742,6 +751,7 @@
         // Calculate the number of answered problems for average time calculation
         const answeredProblemsCount = totalProblems - skippedProblemIndices.size;
         const averageTime = answeredProblemsCount > 0 ? (totalTime / answeredProblemsCount).toFixed(1) : 0;
+        const estimatedAverageTime = answeredProblemsCount > 0 ? (totalEstimatedTime / answeredProblemsCount).toFixed(1) : 0;
 
         // Calculate stars for accuracy
         let accuracyStars = '';
@@ -768,7 +778,7 @@
         resultsSummary.innerHTML = `
             <p class="font-bold">正确率: ${correctCount}/${totalProblems} (${accuracyPercentage.toFixed(0)}%)</p>
             <p>总用时: ${totalTime}s | 平均用时: ${averageTime}s</p>
-            <p>预估用时: ${totalEstimatedTime}s</p>
+            <p>预估用时: ${totalEstimatedTime}s | 预估平均用时: ${estimatedAverageTime}s</p>
         `;
 
         ratingStars.textContent = `${accuracyStars}${timeStars}`;
@@ -916,6 +926,7 @@
             localStorage.setItem('challengeMode', challengeModeCheckbox.checked);
             // 新增: 保存 penOnlyMode 的状态
             localStorage.setItem('penOnlyMode', penOnlyCheckbox.checked);
+            localStorage.setItem('studentAge', studentAgeInput.value);
             settingsFeedback.textContent = "API Key和设置已保存！";
             settingsFeedback.className = "mt-2 text-sm font-semibold text-green-500";
             settingsModal.classList.add('hidden'); // Immediately close the modal
