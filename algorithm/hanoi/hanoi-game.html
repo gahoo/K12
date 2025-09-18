@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>汉诺塔小游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tower-rod {
+            transition: all 0.3s ease;
+        }
+        .disk {
+            transition: all 0.5s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+            cursor: pointer;
+        }
+        .disk.dragging {
+            opacity: 0.8;
+            transform: scale(1.05);
+        }
+        .win-animation {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        .tower-highlight {
+            background-color: rgba(99, 102, 241, 0.1);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <h1 class="text-3xl md:text-4xl font-bold text-center text-indigo-800 mb-2">汉诺塔小游戏</h1>
+        <p class="text-center text-gray-600 mb-8">经典的递归问题，现在可以交互式体验了！</p>
+        
+        <!-- 游戏区域 -->
+        <div class="flex justify-center mb-8">
+            <div id="gameArea" class="flex justify-around items-end w-full max-w-4xl h-80 bg-gradient-to-b from-amber-100 to-amber-200 rounded-2xl shadow-lg p-8 border-2 border-amber-300 relative">
+                <!-- 三个塔柱 -->
+                <div class="tower flex flex-col items-center w-1/3 tower-A" data-tower="A">
+                    <div class="tower-rod w-4 h-64 bg-gray-800 rounded-t-lg"></div>
+                    <div class="tower-base w-32 h-4 bg-gray-700 rounded-lg"></div>
+                    <h3 class="mt-2 text-lg font-bold text-gray-800">起点 (A)</h3>
+                    <ul id="towerA" class="tower-pole absolute bottom-24 w-32 flex flex-col-reverse items-center"></ul>
+                </div>
+                
+                <div class="tower flex flex-col items-center w-1/3 tower-B" data-tower="B">
+                    <div class="tower-rod w-4 h-64 bg-gray-800 rounded-t-lg"></div>
+                    <div class="tower-base w-32 h-4 bg-gray-700 rounded-lg"></div>
+                    <h3 class="mt-2 text-lg font-bold text-gray-800">中点 (B)</h3>
+                    <ul id="towerB" class="tower-pole absolute bottom-24 w-32 flex flex-col-reverse items-center"></ul>
+                </div>
+                
+                <div class="tower flex flex-col items-center w-1/3 tower-C" data-tower="C">
+                    <div class="tower-rod w-4 h-64 bg-gray-800 rounded-t-lg"></div>
+                    <div class="tower-base w-32 h-4 bg-gray-700 rounded-lg"></div>
+                    <h3 class="mt-2 text-lg font-bold text-gray-800">终点 (C)</h3>
+                    <ul id="towerC" class="tower-pole absolute bottom-24 w-32 flex flex-col-reverse items-center"></ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 控制面板 -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-8 max-w-4xl mx-auto">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="flex items-center">
+                    <label for="diskCount" class="mr-2 text-gray-700 font-medium">层数:</label>
+                    <input type="number" id="diskCount" min="3" max="8" value="3" class="w-20 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button id="resetBtn" class="ml-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200">重置游戏</button>
+                </div>
+                <div class="flex gap-2">
+                    <button id="solveBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200">自动演示</button>
+                    <button id="stepBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200">逐步演示</button>
+                    <button id="replayBtn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200">重放步骤</button>
+                    <button id="stopBtn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200 hidden">停止演示</button>
+                </div>
+            </div>
+            
+            <!-- 游戏信息 -->
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                <div class="bg-blue-50 p-3 rounded-lg">
+                    <p class="text-sm text-gray-600">最少步数</p>
+                    <p id="minMoves" class="text-lg font-bold text-blue-700">7</p>
+                </div>
+                <div class="bg-amber-50 p-3 rounded-lg">
+                    <p class="text-sm text-gray-600">当前步数</p>
+                    <p id="stepCount" class="text-lg font-bold text-amber-700">0</p>
+                </div>
+                <div class="bg-green-50 p-3 rounded-lg">
+                    <p class="text-sm text-gray-600">游戏状态</p>
+                    <p id="gameStatus" class="text-lg font-bold text-green-700">进行中</p>
+                </div>
+            </div>
+            
+            <!-- 步骤记录 -->
+            <div class="mt-6">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-lg font-semibold text-gray-800">步骤记录</h2>
+                </div>
+                <div id="stepsContainer" class="bg-gray-50 border border-gray-200 rounded-lg p-4 h-32 overflow-y-auto">
+                    <p id="noSteps" class="text-gray-500 text-center">还没有移动记录</p>
+                    <ul id="stepsList" class="hidden"></ul>
+                </div>
+            </div>
+            
+            <!-- 解法说明按钮 -->
+            <div class="mt-6">
+                <button id="toggleSolution" class="w-full bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold py-2 px-4 rounded-lg transition duration-200">查看汉诺塔解法说明</button>
+                <div id="solutionInfo" class="mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4 hidden">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">汉诺塔解法说明</h2>
+                    <p class="text-gray-600 mb-3">汉诺塔问题可以通过递归算法解决：</p>
+                    <ol class="list-decimal pl-5 text-gray-600 space-y-2">
+                        <li>将前n-1个盘子从起点移动到中点（借助终点）</li>
+                        <li>将第n个盘子从起点移动到终点</li>
+                        <li>将n-1个盘子从中点移动到终点（借助起点）</li>
+                    </ol>
+                    <div class="mt-4 p-4 bg-indigo-50 rounded-lg">
+                        <p class="text-gray-700">最少步数公式：<span class="font-mono bg-gray-100 px-2 py-1 rounded">2^n - 1</span></p>
+                        <p class="text-gray-700 mt-2">例如：3层需要 <span class="font-bold">7</span> 步，4层需要 <span class="font-bold">15</span> 步，5层需要 <span class="font-bold">31</span> 步</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 汉诺塔游戏逻辑
+        class HanoiGame {
+            constructor() {
+                this.towers = {
+                    A: [],
+                    B: [],
+                    C: []
+                };
+                this.diskCount = 3;
+                this.moves = [];
+                this.isSolving = false;
+                this.solveInterval = null;
+                this.selectedDisk = null;
+                this.selectedTower = null;
+                this.init();
+            }
+            
+            init() {
+                this.resetGame();
+                this.setupEventListeners();
+            }
+            
+            resetGame() {
+                // 清空所有塔
+                for (let tower in this.towers) {
+                    this.towers[tower] = [];
+                }
+                
+                // 重置步骤记录
+                this.moves = [];
+                this.updateStepsDisplay();
+                this.updateGameStatus();
+                
+                // 重新初始化起点塔
+                for (let i = this.diskCount; i >= 1; i--) {
+                    this.towers.A.push(i);
+                }
+                
+                this.render();
+                this.isSolving = false;
+                document.getElementById('stopBtn').classList.add('hidden');
+                
+                // 更新最少步数显示
+                const minMoves = Math.pow(2, this.diskCount) - 1;
+                document.getElementById('minMoves').textContent = minMoves;
+            }
+            
+            setupEventListeners() {
+                // 重置按钮
+                document.getElementById('resetBtn').addEventListener('click', () => {
+                    this.diskCount = parseInt(document.getElementById('diskCount').value);
+                    if (this.diskCount < 3) this.diskCount = 3;
+                    if (this.diskCount > 8) this.diskCount = 8;
+                    document.getElementById('diskCount').value = this.diskCount;
+                    this.resetGame();
+                });
+                
+                // 演示解法按钮
+                document.getElementById('solveBtn').addEventListener('click', () => {
+                    this.diskCount = parseInt(document.getElementById('diskCount').value);
+                    if (this.diskCount < 3) this.diskCount = 3;
+                    if (this.diskCount > 8) this.diskCount = 8;
+                    document.getElementById('diskCount').value = this.diskCount;
+                    this.solve();
+                });
+                
+                // 逐步演示按钮
+                document.getElementById('stepBtn').addEventListener('click', () => {
+                    this.stepSolve();
+                });
+                
+                // 重放步骤按钮
+                document.getElementById('replayBtn').addEventListener('click', () => {
+                    this.replay();
+                });
+                
+                // 停止演示按钮
+                document.getElementById('stopBtn').addEventListener('click', () => {
+                    this.stopSolving();
+                });
+                
+                // 层数输入变化
+                document.getElementById('diskCount').addEventListener('change', (e) => {
+                    let value = parseInt(e.target.value);
+                    if (value < 3) value = 3;
+                    if (value > 8) value = 8;
+                    e.target.value = value;
+                });
+                
+                // 解法说明切换按钮
+                document.getElementById('toggleSolution').addEventListener('click', () => {
+                    const solutionInfo = document.getElementById('solutionInfo');
+                    const toggleButton = document.getElementById('toggleSolution');
+                    
+                    if (solutionInfo.classList.contains('hidden')) {
+                        solutionInfo.classList.remove('hidden');
+                        toggleButton.textContent = '隐藏汉诺塔解法说明';
+                    } else {
+                        solutionInfo.classList.add('hidden');
+                        toggleButton.textContent = '查看汉诺塔解法说明';
+                    }
+                });
+            }
+            
+            // 检查移动是否合法
+            isValidMove(fromTower, toTower) {
+                // 检查起点塔是否为空
+                if (this.towers[fromTower].length === 0) return false;
+                
+                // 获取要移动的盘子
+                const disk = this.towers[fromTower][this.towers[fromTower].length - 1];
+                
+                // 检查终点塔是否为空或者盘子是否比终点塔顶层盘子小
+                const topDisk = this.towers[toTower].length > 0 ? 
+                    this.towers[toTower][this.towers[toTower].length - 1] : 
+                    Infinity;
+                
+                return disk < topDisk;
+            }
+            
+            // 移动盘子
+            moveDisk(fromTower, toTower) {
+                if (!this.isValidMove(fromTower, toTower)) return false;
+                
+                const disk = this.towers[fromTower].pop();
+                this.towers[toTower].push(disk);
+                
+                // 记录步骤
+                this.moves.push({from: fromTower, to: toTower});
+                this.updateStepsDisplay();
+                this.updateGameStatus();
+                
+                this.render();
+                return true;
+            }
+            
+            // 更新游戏状态显示
+            updateGameStatus() {
+                const statusElement = document.getElementById('gameStatus');
+                
+                // 检查是否完成游戏
+                if (this.towers.C.length === this.diskCount && this.towers.A.length === 0 && this.towers.B.length === 0) {
+                    statusElement.textContent = '恭喜完成！';
+                    statusElement.classList.add('win-animation');
+                } else {
+                    statusElement.textContent = '进行中';
+                    statusElement.classList.remove('win-animation');
+                }
+            }
+            
+            // 更新步骤显示
+            updateStepsDisplay() {
+                const stepsList = document.getElementById('stepsList');
+                const noSteps = document.getElementById('noSteps');
+                const stepCount = document.getElementById('stepCount');
+                
+                stepCount.textContent = this.moves.length;
+                
+                if (this.moves.length === 0) {
+                    noSteps.classList.remove('hidden');
+                    stepsList.classList.add('hidden');
+                    return;
+                }
+                
+                noSteps.classList.add('hidden');
+                stepsList.classList.remove('hidden');
+                stepsList.innerHTML = '';
+                
+                this.moves.forEach((move, index) => {
+                    const li = document.createElement('li');
+                    li.textContent = `${index + 1}. 从 ${move.from} 移动到 ${move.to}`;
+                    li.classList.add('py-1');
+                    stepsList.appendChild(li);
+                });
+                
+                // 滚动到底部
+                const stepsContainer = document.getElementById('stepsContainer');
+                stepsContainer.scrollTop = stepsContainer.scrollHeight;
+            }
+            
+            // 渲染游戏界面
+            render() {
+                // 清空所有塔柱
+                for (let tower in this.towers) {
+                    document.getElementById(`tower${tower}`).innerHTML = '';
+                }
+                
+                // 渲染每个塔柱上的盘子
+                for (let tower in this.towers) {
+                    const towerElement = document.getElementById(`tower${tower}`);
+                    this.towers[tower].forEach(disk => {
+                        const diskElement = document.createElement('li');
+                        diskElement.className = 'disk mb-1 rounded-lg hover:opacity-90';
+                        diskElement.textContent = disk;
+                        diskElement.dataset.disk = disk;
+                        diskElement.dataset.tower = tower;
+                        diskElement.draggable = true;
+                        
+                        // 根据盘子大小设置宽度和颜色
+                        const width = 40 + disk * 20;
+                        const colors = [
+                            'bg-red-500', 'bg-orange-500', 'bg-yellow-500', 
+                            'bg-green-500', 'bg-blue-500', 'bg-indigo-500',
+                            'bg-purple-500', 'bg-pink-500'
+                        ];
+                        
+                        diskElement.style.width = `${width}px`;
+                        diskElement.style.height = '30px';
+                        diskElement.classList.add(colors[disk-1]);
+                        
+                        towerElement.appendChild(diskElement);
+                    });
+                }
+            }
+            
+            // 汉诺塔递归解法
+            solveHanoi(n, from, to, aux, moves) {
+                if (n === 1) {
+                    moves.push({from, to});
+                } else {
+                    this.solveHanoi(n-1, from, aux, to, moves);
+                    moves.push({from, to});
+                    this.solveHanoi(n-1, aux, to, from, moves);
+                }
+            }
+            
+            // 初始化解法步骤
+            initSolution() {
+                // 计算解法步骤
+                this.solutionMoves = [];
+                this.solveHanoi(this.diskCount, 'A', 'C', 'B', this.solutionMoves);
+                this.solutionIndex = 0;
+            }
+            
+            // 演示解法
+            solve() {
+                if (this.isSolving) return;
+                
+                // 更新盘子数量
+                this.diskCount = parseInt(document.getElementById('diskCount').value);
+                if (this.diskCount < 3) this.diskCount = 3;
+                if (this.diskCount > 8) this.diskCount = 8;
+                document.getElementById('diskCount').value = this.diskCount;
+                
+                // 重置游戏状态
+                this.resetGame();
+                
+                this.isSolving = true;
+                document.getElementById('stopBtn').classList.remove('hidden');
+                
+                // 初始化解法步骤
+                this.initSolution();
+                
+                // 逐步演示
+                this.solveInterval = setInterval(() => {
+                    if (this.solutionIndex >= this.solutionMoves.length || !this.isSolving) {
+                        this.stopSolving();
+                        return;
+                    }
+                    
+                    const move = this.solutionMoves[this.solutionIndex];
+                    this.moveDisk(move.from, move.to);
+                    this.solutionIndex++;
+                }, 1000);
+            }
+            
+            // 逐步演示解法
+            stepSolve() {
+                // 如果正在自动演示，则停止
+                if (this.isSolving && this.solveInterval) {
+                    this.stopSolving();
+                }
+                
+                // 如果还没有初始化解法步骤或者已经完成所有步骤
+                if (!this.solutionMoves || this.solutionIndex >= this.solutionMoves.length) {
+                    // 更新盘子数量
+                    this.diskCount = parseInt(document.getElementById('diskCount').value);
+                    if (this.diskCount < 3) this.diskCount = 3;
+                    if (this.diskCount > 8) this.diskCount = 8;
+                    document.getElementById('diskCount').value = this.diskCount;
+                    
+                    // 重置游戏状态
+                    this.resetGame();
+                    
+                    // 初始化解法步骤
+                    this.initSolution();
+                }
+                
+                // 执行下一步
+                if (this.solutionIndex < this.solutionMoves.length) {
+                    const move = this.solutionMoves[this.solutionIndex];
+                    this.moveDisk(move.from, move.to);
+                    this.solutionIndex++;
+                }
+            }
+            
+            // 重放步骤
+            replay() {
+                if (this.isSolving || this.moves.length === 0) return;
+                
+                // 保存当前移动步骤
+                const savedMoves = [...this.moves];
+                
+                // 重置游戏
+                this.resetGame();
+                
+                this.isSolving = true;
+                document.getElementById('stopBtn').classList.remove('hidden');
+                
+                // 逐步重放
+                let index = 0;
+                this.solveInterval = setInterval(() => {
+                    if (index >= savedMoves.length || !this.isSolving) {
+                        this.stopSolving();
+                        return;
+                    }
+                    
+                    const move = savedMoves[index];
+                    this.moveDisk(move.from, move.to);
+                    index++;
+                }, 1000);
+            }
+            
+            // 停止演示
+            stopSolving() {
+                this.isSolving = false;
+                document.getElementById('stopBtn').classList.add('hidden');
+                if (this.solveInterval) {
+                    clearInterval(this.solveInterval);
+                    this.solveInterval = null;
+                }
+            }
+            
+            // 选择盘子
+            selectDisk(diskElement) {
+                // 清除之前的选择
+                this.clearSelection();
+                
+                // 选中新的盘子
+                this.selectedDisk = diskElement;
+                this.selectedTower = diskElement.dataset.tower;
+                diskElement.style.boxShadow = '0 0 0 3px white, 0 0 0 6px #4f46e5';
+            }
+            
+            // 清除选择
+            clearSelection() {
+                if (this.selectedDisk) {
+                    this.selectedDisk.style.boxShadow = '';
+                    this.selectedDisk = null;
+                    this.selectedTower = null;
+                }
+            }
+            
+            // 尝试移动选中的盘子到目标塔
+            moveSelectedDiskTo(targetTower) {
+                if (this.selectedDisk && this.selectedTower && targetTower !== this.selectedTower) {
+                    this.moveDisk(this.selectedTower, targetTower);
+                    this.clearSelection();
+                }
+            }
+        }
+        
+        // 初始化游戏
+        const game = new HanoiGame();
+        
+        // 添加拖拽功能
+        document.addEventListener('DOMContentLoaded', () => {
+            const gameArea = document.getElementById('gameArea');
+            const towers = document.querySelectorAll('.tower');
+            
+            // 为每个塔添加拖拽事件监听器
+            towers.forEach(tower => {
+                // 拖拽进入塔时高亮显示
+                tower.addEventListener('dragenter', (e) => {
+                    e.preventDefault();
+                    if (!game.isSolving) {
+                        tower.classList.add('tower-highlight');
+                    }
+                });
+                
+                // 拖拽离开塔时取消高亮
+                tower.addEventListener('dragleave', (e) => {
+                    if (!game.isSolving) {
+                        tower.classList.remove('tower-highlight');
+                    }
+                });
+                
+                // 拖拽悬停在塔上时保持高亮
+                tower.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (!game.isSolving) {
+                        tower.classList.add('tower-highlight');
+                    }
+                });
+                
+                // 在塔上释放盘子
+                tower.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    if (game.isSolving) return;
+                    
+                    tower.classList.remove('tower-highlight');
+                    
+                    const diskElement = document.querySelector('.disk.dragging');
+                    if (diskElement) {
+                        const fromTower = diskElement.dataset.tower;
+                        const toTower = tower.dataset.tower;
+                        game.moveDisk(fromTower, toTower);
+                    }
+                });
+            });
+            
+            // 盘子开始拖拽
+            gameArea.addEventListener('dragstart', (e) => {
+                if (e.target.classList.contains('disk') && !game.isSolving) {
+                    e.target.classList.add('dragging');
+                    // 设置拖拽数据
+                    e.dataTransfer.setData('disk', e.target.dataset.disk);
+                    e.dataTransfer.setData('fromTower', e.target.dataset.tower);
+                } else {
+                    e.preventDefault();
+                }
+            });
+            
+            // 盘子结束拖拽
+            gameArea.addEventListener('dragend', (e) => {
+                if (e.target.classList.contains('disk')) {
+                    e.target.classList.remove('dragging');
+                }
+            });
+            
+            // 添加点击移动功能
+            gameArea.addEventListener('click', (e) => {
+                if (game.isSolving) return;
+                
+                // 点击盘子
+                if (e.target.classList.contains('disk')) {
+                    game.selectDisk(e.target);
+                }
+                // 点击塔柱
+                else if (e.target.classList.contains('tower')) {
+                    const targetTower = e.target.dataset.tower;
+                    game.moveSelectedDiskTo(targetTower);
+                }
+                // 点击塔柱的子元素（如塔杆、底座等）
+                else if (e.target.closest('.tower')) {
+                    const towerElement = e.target.closest('.tower');
+                    const targetTower = towerElement.dataset.tower;
+                    game.moveSelectedDiskTo(targetTower);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

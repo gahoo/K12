@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>过桥游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 900px;
+            background-color: #2e3048;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            margin-bottom: 24px;
+        }
+
+        .bridge {
+            width: 100%;
+            height: 100px;
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .bridge-part {
+            position: absolute;
+            height: 10px;
+            background-color: #a0a0a0;
+            border-radius: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .bridge-left {
+            left: 0;
+            width: calc(50% - 75px);
+        }
+
+        .bridge-right {
+            right: 0;
+            width: calc(50% - 75px);
+        }
+
+        .gondola-area {
+            position: absolute;
+            width: 150px;
+            height: 100%;
+            top: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: left 1s ease-in-out;
+        }
+
+        .gondola-area.left {
+            left: 0;
+        }
+
+        .gondola-area.right {
+            left: calc(100% - 150px);
+        }
+
+        #gondola {
+            width: 120px;
+            height: 60px;
+            background-color: #8c8cd4;
+            border: 3px solid #6b6bb1;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        #gondola:hover {
+            transform: translateY(-5px);
+        }
+
+        .gondola-weight {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .rope {
+            position: absolute;
+            width: 5px;
+            height: 50px;
+            background-color: #606060;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .weight-container {
+            display: flex;
+            gap: 16px;
+            align-items: flex-end;
+            justify-content: flex-start;
+            min-height: 120px;
+            padding: 20px 0;
+        }
+
+        .side-container {
+            flex: 1;
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .side-container.right {
+            justify-content: flex-end;
+        }
+        
+        .ball {
+            background-color: #55aaff;
+            border: 3px solid #3377cc;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .ball:hover {
+            transform: scale(1.1);
+        }
+
+        .ball-in-gondola {
+            position: static;
+            transition: none;
+            cursor: pointer;
+            transform: none;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .input-fields-container {
+            display: flex;
+            flex-direction: column; /* Default for mobile */
+            gap: 16px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (min-width: 640px) { /* sm breakpoint from Tailwind */
+            .input-fields-container {
+                flex-direction: row; /* Horizontal on larger screens */
+            }
+        }
+        
+        .controls-row {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .controls-row label {
+            white-space: nowrap;
+        }
+
+        .controls-row input {
+            background-color: #3b3c5a;
+            border: 2px solid #5a5a7b;
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: #e0e0e0;
+            outline: none;
+        }
+        
+        .controls-row input:focus {
+            border-color: #8c8cd4;
+        }
+
+        #resetButton {
+            background-color: #ff6b6b;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+
+        #resetButton:hover {
+            background-color: #ff4747;
+            transform: translateY(-2px);
+        }
+
+        #log {
+            width: 100%;
+            max-width: 900px;
+            background-color: #3b3c5a;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+        }
+
+        #log-title {
+            font-size: 1.25rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        #log-steps {
+            list-style: none;
+            padding: 0;
+        }
+
+        #log-steps li {
+            padding: 6px 0;
+            border-bottom: 1px solid #5a5a7b;
+        }
+
+        #log-steps li:last-child {
+            border-bottom: none;
+        }
+
+        .message-box {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #ffc107;
+            color: #333;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            display: none;
+            font-weight: bold;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="bridge">
+            <div class="bridge-part bridge-left"></div>
+            <div class="bridge-part bridge-right"></div>
+            <div id="gondolaArea" class="gondola-area left">
+                <div class="rope"></div>
+                <div id="gondola">
+                    <span id="gondolaWeightDisplay" class="gondola-weight">100</span>
+                    <div id="gondola-balls" class="flex justify-center items-center gap-2 mt-2"></div>
+                </div>
+            </div>
+        </div>
+        <div class="flex">
+            <div id="leftSide" class="side-container left"></div>
+            <div class="w-[150px]"></div> <!-- Spacer to align with gondola area -->
+            <div id="rightSide" class="side-container right"></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="input-fields-container">
+            <div class="controls-row">
+                <label for="ballWeightsInput">球的重量 (逗号分隔):</label>
+                <input type="text" id="ballWeightsInput" value="45,50,80">
+            </div>
+            <div class="controls-row">
+                <label for="gondolaCapacityInput">轿厢载重:</label>
+                <input type="number" id="gondolaCapacityInput" value="100">
+            </div>
+        </div>
+        <button id="resetButton">重置游戏</button>
+    </div>
+
+    <div id="log">
+        <div id="log-title">操作记录</div>
+        <ul id="log-steps"></ul>
+    </div>
+
+    <div id="messageBox" class="message-box"></div>
+
+    <script>
+        // 获取所有必要的DOM元素
+        const leftSide = document.getElementById('leftSide');
+        const rightSide = document.getElementById('rightSide');
+        const gondola = document.getElementById('gondola');
+        const gondolaArea = document.getElementById('gondolaArea');
+        const gondolaBallsContainer = document.getElementById('gondola-balls');
+        const logSteps = document.getElementById('log-steps');
+        const resetButton = document.getElementById('resetButton');
+        const messageBox = document.getElementById('messageBox');
+        const ballWeightsInput = document.getElementById('ballWeightsInput');
+        const gondolaCapacityInput = document.getElementById('gondolaCapacityInput');
+        const gondolaWeightDisplay = document.getElementById('gondolaWeightDisplay');
+
+        // 游戏状态变量
+        let gameState = {};
+        let gondolaCapacity = 0; // 轿厢载重，从输入框获取
+
+        /**
+         * 显示消息框
+         * @param {string} message - 要显示的消息
+         */
+        function showMessage(message) {
+            messageBox.textContent = message;
+            messageBox.style.display = 'block';
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 3000);
+        }
+
+        /**
+         * 根据球的重量计算其视觉尺寸
+         * @param {number} weight - 球的重量
+         * @returns {string} - CSS 尺寸字符串 (例如 '50px')
+         */
+        function getBallSize(weight) {
+            // 基础尺寸 + 与重量成正比的增量
+            const baseSize = 40;
+            // 找到所有球的最大重量来计算比例，这使得球的大小是动态的
+            const maxWeight = Math.max(...gameState.balls.map(b => b.weight), 1);
+            const weightRatio = (weight / maxWeight); 
+            const size = baseSize + weightRatio * 40;
+            return `${size}px`;
+        }
+
+        /**
+         * 渲染球到正确的容器中
+         */
+        function renderBalls() {
+            // 清空所有容器
+            leftSide.innerHTML = '';
+            rightSide.innerHTML = '';
+            gondolaBallsContainer.innerHTML = '';
+
+            // 遍历所有球，并根据它们的状态渲染
+            gameState.balls.forEach(ball => {
+                const ballElement = document.createElement('div');
+                ballElement.id = ball.id;
+                ballElement.classList.add('ball');
+                ballElement.textContent = ball.weight;
+
+                const size = getBallSize(ball.weight);
+                ballElement.style.width = size;
+                ballElement.style.height = size;
+                
+                // 添加点击事件监听器，并传递事件对象
+                ballElement.addEventListener('click', (event) => handleBallClick(ball.id, event));
+
+                if (ball.location === 'gondola') {
+                    ballElement.classList.add('ball-in-gondola');
+                    gondolaBallsContainer.appendChild(ballElement);
+                } else if (ball.location === 'left') {
+                    leftSide.appendChild(ballElement);
+                } else if (ball.location === 'right') {
+                    rightSide.appendChild(ballElement);
+                }
+            });
+        }
+
+        /**
+         * 渲染轿厢的位置
+         */
+        function renderGondola() {
+            if (gameState.gondola.location === 'left') {
+                gondolaArea.classList.remove('right');
+                gondolaArea.classList.add('left');
+            } else {
+                gondolaArea.classList.remove('left');
+                gondolaArea.classList.add('right');
+            }
+        }
+
+        /**
+         * 更新日志记录
+         * @param {string} entry - 日志条目
+         */
+        function updateLog(entry) {
+            const li = document.createElement('li');
+            li.textContent = entry;
+            logSteps.appendChild(li);
+            // 确保最新的记录可见
+            logSteps.scrollTop = logSteps.scrollHeight;
+        }
+
+        /**
+         * 处理球的点击事件
+         * @param {string} ballId - 被点击球的ID
+         * @param {Event} event - 点击事件对象
+         */
+        function handleBallClick(ballId, event) {
+            // 停止事件冒泡，防止触发父元素的点击事件（如轿厢）
+            event.stopPropagation();
+            
+            const clickedBall = gameState.balls.find(b => b.id === ballId);
+            const gondolaLocation = gameState.gondola.location;
+
+            if (clickedBall.location === 'gondola') {
+                // 如果球在轿厢里
+                if (gondolaLocation === 'left') {
+                    // 轿厢在左边，将球移出到左边
+                    clickedBall.location = 'left';
+                } else if (gondolaLocation === 'right') {
+                    // 轿厢在右边，将球移出到右边
+                    clickedBall.location = 'right';
+                }
+            } else {
+                // 如果球在桥的某一边
+                const currentBallSide = clickedBall.location;
+                if (currentBallSide !== gondolaLocation) {
+                    showMessage("小球和轿厢必须在同一侧才能移动。");
+                    return;
+                }
+
+                // 计算当前轿厢中的总重量
+                const currentWeight = gameState.balls
+                    .filter(b => b.location === 'gondola')
+                    .reduce((sum, b) => sum + b.weight, 0);
+
+                // 检查是否超重
+                if (currentWeight + clickedBall.weight > gondolaCapacity) {
+                    showMessage("载重超过" + gondolaCapacity + "，无法放入此球！");
+                    return;
+                }
+
+                // 将球移动到轿厢中
+                clickedBall.location = 'gondola';
+            }
+
+            renderBalls();
+        }
+
+        /**
+         * 处理轿厢的点击事件
+         */
+        function handleGondolaClick() {
+            const ballsInGondola = gameState.balls.filter(b => b.location === 'gondola');
+
+            // 规则：至少有一个球在轿厢时，轿厢才能动
+            if (ballsInGondola.length === 0) {
+                showMessage("轿厢中没有球，无法移动！");
+                return;
+            }
+
+            // 获取轿厢中所有球的重量，并用逗号连接成字符串
+            const movedBallWeights = ballsInGondola.map(b => b.weight).join(', ');
+
+            // 更新轿厢位置
+            if (gameState.gondola.location === 'left') {
+                gameState.gondola.location = 'right';
+                // 记录所有球的移动到同一条日志
+                updateLog(`球 ${movedBallWeights} ->`);
+            } else {
+                gameState.gondola.location = 'left';
+                // 记录所有球的移动到同一条日志
+                updateLog(`球 ${movedBallWeights} <-`);
+            }
+
+            renderGondola();
+        }
+
+        /**
+         * 重置游戏状态并更新UI
+         */
+        function resetGame() {
+            // 从输入框获取球的重量
+            const weightsString = ballWeightsInput.value;
+            const newWeights = weightsString.split(',')
+                                            .map(s => parseInt(s.trim()))
+                                            .filter(n => !isNaN(n) && n > 0);
+            
+            // 如果没有有效的重量，则使用默认值并给出提示
+            if (newWeights.length === 0) {
+                showMessage("请输入有效的球重量！");
+                ballWeightsInput.value = "45,50,80";
+                return;
+            }
+
+            const initialBalls = newWeights.map((weight, index) => ({
+                id: `ball${index + 1}`,
+                weight: weight,
+                location: 'left'
+            }));
+
+            // 从输入框获取轿厢载重
+            const newCapacity = parseInt(gondolaCapacityInput.value);
+            if (isNaN(newCapacity) || newCapacity <= 0) {
+                showMessage("请输入有效的轿厢载重！");
+                gondolaCapacityInput.value = "100";
+                return;
+            }
+            gondolaCapacity = newCapacity;
+            gondolaWeightDisplay.textContent = gondolaCapacity;
+
+            gameState.balls = initialBalls;
+            gameState.gondola = { location: 'left' };
+            logSteps.innerHTML = '';
+            
+            renderBalls();
+            renderGondola();
+        }
+
+        // 初始设置事件监听器
+        gondola.addEventListener('click', handleGondolaClick);
+        resetButton.addEventListener('click', resetGame);
+
+        // 首次加载时初始化游戏
+        resetGame();
+
+    </script>
+</body>
+</html>

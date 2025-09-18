@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互动迷宫创建器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        canvas {
+            border: 2px solid #334155;
+            background-color: #ffffff;
+            touch-action: none; /* 防止在触摸设备上滚动 */
+        }
+        .control-grid {
+            display: grid;
+            grid-template-areas:
+                ". up ."
+                "left . right"
+                ". down .";
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 150px;
+        }
+        #upButton { grid-area: up; }
+        #downButton { grid-area: down; }
+        #leftButton { grid-area: left; }
+        #rightButton { grid-area: right; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-xl max-w-lg w-full flex flex-col items-center">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800">互动迷宫创建器</h1>
+
+        <!-- 迷宫画布 -->
+        <div id="canvas-container" class="relative">
+            <canvas id="mazeCanvas" width="500" height="500" class="rounded-xl"></canvas>
+            <div id="message" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center text-lg font-semibold text-gray-500">
+                点击 "创建迷宫" 后, 再点击任意方格开始
+            </div>
+        </div>
+
+        <!-- 控件部分 -->
+        <div class="mt-6 w-full flex flex-col items-center gap-4">
+            <div id="dimensions-controls" class="flex flex-row items-center justify-center gap-4 w-full">
+                <div class="flex items-center gap-2">
+                    <label for="rows" class="text-sm font-medium text-gray-600">行数:</label>
+                    <input type="number" id="rows" value="10" min="1" class="w-20 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-center">
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="cols" class="text-sm font-medium text-gray-600">列数:</label>
+                    <input type="number" id="cols" value="10" min="1" class="w-20 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-center">
+                </div>
+                <button id="createButton" class="flex-shrink-0 px-6 py-2 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-300 ease-in-out transform hover:scale-105">
+                    创建迷宫
+                </button>
+            </div>
+            
+            <div id="path-controls" class="flex flex-row items-center justify-center gap-4 w-full">
+                <button id="setStartButton" class="flex-1 px-4 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-300 ease-in-out transform hover:scale-105">
+                    设置起点
+                </button>
+                <button id="setEndButton" class="flex-1 px-4 py-2 bg-purple-600 text-white font-semibold rounded-lg shadow-md hover:bg-purple-700 transition duration-300 ease-in-out transform hover:scale-105">
+                    设置终点
+                </button>
+            </div>
+
+            <div id="algo-controls" class="flex items-center justify-center gap-4 w-full">
+                <label for="algorithm" class="text-sm font-medium text-gray-600">选择算法:</label>
+                <select id="algorithm" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="bfs">广度优先搜索 (BFS)</option>
+                    <option value="dfs">深度优先搜索 (DFS)</option>
+                    <option value="astar">A*算法 (A-Star)</option>
+                    <option value="dijkstra">Dijkstra 算法</option>
+                </select>
+            </div>
+            
+            <div id="find-clear-controls" class="flex flex-row items-center justify-center gap-4 w-full">
+                <button id="findPathButton" class="flex-1 px-4 py-2 bg-yellow-500 text-white font-semibold rounded-lg shadow-md hover:bg-yellow-600 transition duration-300 ease-in-out transform hover:scale-105">
+                    寻找路线
+                </button>
+                <button id="stepButton" class="flex-1 px-4 py-2 bg-orange-500 text-white font-semibold rounded-lg shadow-md hover:bg-orange-600 transition duration-300 ease-in-out transform hover:scale-105 hidden">
+                    单步执行
+                </button>
+                <button id="continueButton" class="flex-1 px-4 py-2 bg-yellow-500 text-white font-semibold rounded-lg shadow-md hover:bg-yellow-600 transition duration-300 ease-in-out transform hover:scale-105 hidden">
+                    继续
+                </button>
+                <button id="clearPathButton" class="flex-1 px-4 py-2 bg-red-500 text-white font-semibold rounded-lg shadow-md hover:bg-red-600 transition duration-300 ease-in-out transform hover:scale-105">
+                    清除路线
+                </button>
+            </div>
+            
+            <div id="movement-controls" class="control-grid">
+                <button id="upButton" class="px-2 py-1 bg-gray-600 text-white font-bold text-xl rounded-lg shadow-md hover:bg-gray-700 transition duration-300 ease-in-out transform hover:scale-105">
+                    ↑
+                </button>
+                <button id="leftButton" class="px-2 py-1 bg-gray-600 text-white font-bold text-xl rounded-lg shadow-md hover:bg-gray-700 transition duration-300 ease-in-out transform hover:scale-105">
+                    ←
+                </button>
+                <button id="rightButton" class="px-2 py-1 bg-gray-600 text-white font-bold text-xl rounded-lg shadow-md hover:bg-gray-700 transition duration-300 ease-in-out transform hover:scale-105">
+                    →
+                </button>
+                <button id="downButton" class="px-2 py-1 bg-gray-600 text-white font-bold text-xl rounded-lg shadow-md hover:bg-gray-700 transition duration-300 ease-in-out transform hover:scale-105">
+                    ↓
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 获取 HTML 元素
+        const canvas = document.getElementById('mazeCanvas');
+        const ctx = canvas.getContext('2d');
+        const rowsInput = document.getElementById('rows');
+        const colsInput = document.getElementById('cols');
+        const createButton = document.getElementById('createButton');
+        const setStartButton = document.getElementById('setStartButton');
+        const setEndButton = document.getElementById('setEndButton');
+        const findPathButton = document.getElementById('findPathButton');
+        const stepButton = document.getElementById('stepButton');
+        const continueButton = document.getElementById('continueButton');
+        const clearPathButton = document.getElementById('clearPathButton');
+        const movementControls = document.getElementById('movement-controls');
+        const messageDiv = document.getElementById('message');
+        const algorithmSelect = document.getElementById('algorithm');
+
+        // 迷宫状态变量
+        let rows, cols, cellSize;
+        let grid = [];
+        let dotPos = null;
+        let startPos = null;
+        let endPos = null;
+        let isStarted = false;
+        let isAnimating = false;
+        let isStepMode = false;
+        let foundPath = []; // 存储最终找到的路径
+        let exploredCells = new Set(); // 存储动画中探索过的单元格
+
+        // 寻路算法控制变量
+        let pathQueue = [];
+
+        // 迷宫单元格类
+        class Cell {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                // 默认所有墙都存在
+                this.walls = {
+                    top: true,
+                    right: true,
+                    bottom: true,
+                    left: true
+                };
+                // visited 属性用于追踪单元格是否被访问过
+                this.visited = false;
+            }
+        }
+
+        // 绘制迷宫
+        function drawMaze() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+
+            for (let y = 0; y < rows; y++) {
+                for (let x = 0; x < cols; x++) {
+                    const cell = grid[y][x];
+
+                    // 绘制墙壁
+                    if (cell.walls.top) {
+                        drawLine(x, y, x + 1, y);
+                    }
+                    if (cell.walls.right) {
+                        drawLine(x + 1, y, x + 1, y + 1);
+                    }
+                    if (cell.walls.bottom) {
+                        drawLine(x + 1, y + 1, x, y + 1);
+                    }
+                    if (cell.walls.left) {
+                        drawLine(x, y + 1, x, y);
+                    }
+                }
+            }
+
+            // 在动画过程中绘制已探索的单元格
+            if (isAnimating) {
+                ctx.fillStyle = 'rgba(255, 165, 0, 0.3)'; // 半透明的橙色
+                exploredCells.forEach(cellKey => {
+                    const [x, y] = cellKey.split('-').map(Number);
+                    ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                });
+            }
+
+            // 绘制起点和终点
+            if (startPos) {
+                ctx.fillStyle = '#10b981'; // 绿色
+                ctx.fillRect(startPos.x * cellSize, startPos.y * cellSize, cellSize, cellSize);
+            }
+            if (endPos) {
+                ctx.fillStyle = '#6d28d9'; // 紫色
+                ctx.fillRect(endPos.x * cellSize, endPos.y * cellSize, cellSize, cellSize);
+            }
+            
+            // 如果存在最终找到的路径，则绘制它
+            if (foundPath.length > 0) {
+                drawPath();
+            }
+
+            // 绘制小红点
+            if (dotPos) {
+                ctx.beginPath();
+                ctx.fillStyle = '#ef4444'; // 红色
+                ctx.arc(
+                    dotPos.x * cellSize + cellSize / 2,
+                    dotPos.y * cellSize + cellSize / 2,
+                    cellSize / 4,
+                    0,
+                    2 * Math.PI
+                );
+                ctx.fill();
+            }
+        }
+
+        // 辅助函数：绘制一条线
+        function drawLine(x1, y1, x2, y2) {
+            ctx.beginPath();
+            ctx.moveTo(x1 * cellSize, y1 * cellSize);
+            ctx.lineTo(x2 * cellSize, y2 * cellSize);
+            ctx.stroke();
+        }
+
+        // 用细线绘制路径
+        function drawPath() {
+            ctx.strokeStyle = '#f59e0b'; // 琥珀色作为路径
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            
+            // 移动到路径的起点
+            ctx.moveTo(
+                foundPath[0].x * cellSize + cellSize / 2,
+                foundPath[0].y * cellSize + cellSize / 2
+            );
+
+            // 依次连接每个点
+            for (let i = 1; i < foundPath.length; i++) {
+                ctx.lineTo(
+                    foundPath[i].x * cellSize + cellSize / 2,
+                    foundPath[i].y * cellSize + cellSize / 2
+                );
+            }
+            ctx.stroke();
+
+            // 恢复迷宫墙壁的线宽
+            ctx.lineWidth = 2;
+        }
+
+        // 初始化迷宫
+        function initMaze() {
+            rows = parseInt(rowsInput.value);
+            cols = parseInt(colsInput.value);
+            
+            // 确保有效尺寸
+            if (isNaN(rows) || isNaN(cols) || rows < 1 || cols < 1) {
+                // 使用自定义模态框代替 alert
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center';
+                modal.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+                        <h3 class="text-xl font-semibold mb-4">无效的输入</h3>
+                        <p class="text-gray-700 mb-6">行数和列数必须是大于0的数字！</p>
+                        <button class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 w-full">确定</button>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+                modal.querySelector('button').addEventListener('click', () => {
+                    modal.remove();
+                });
+                return;
+            }
+
+            // 动态调整画布大小
+            const maxDimension = Math.max(rows, cols);
+            canvas.width = 500 * (cols / maxDimension);
+            canvas.height = 500 * (rows / maxDimension);
+
+            cellSize = Math.min(canvas.width / cols, canvas.height / rows);
+
+            grid = [];
+            for (let y = 0; y < rows; y++) {
+                grid[y] = [];
+                for (let x = 0; x < cols; x++) {
+                    grid[y][x] = new Cell(x, y);
+                }
+            }
+            dotPos = null;
+            startPos = null;
+            endPos = null;
+            isStarted = false;
+            isAnimating = false;
+            isStepMode = false;
+            foundPath = [];
+            exploredCells.clear();
+            pathQueue = [];
+
+            // 重置按钮可见性
+            resetButtons();
+
+            messageDiv.textContent = '点击 "创建迷宫" 后, 再点击任意方格开始';
+            drawMaze();
+        }
+
+        // 处理鼠标点击事件
+        function handleCanvasClick(event) {
+            if (isStarted || isAnimating) return; // 如果游戏已开始或动画正在运行则忽略点击
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+            const clickedX = Math.floor(mouseX / cellSize);
+            const clickedY = Math.floor(mouseY / cellSize);
+            
+            if (clickedX >= 0 && clickedX < cols && clickedY >= 0 && clickedY < rows) {
+                dotPos = { x: clickedX, y: clickedY };
+                grid[dotPos.y][dotPos.x].visited = true; // 标记初始单元格为已访问
+                isStarted = true;
+                messageDiv.textContent = '使用方向键或按钮移动';
+                drawMaze();
+            }
+        }
+
+        // 移动逻辑
+        function moveDot(direction) {
+            if (!isStarted || isAnimating) return;
+            
+            let newX = dotPos.x;
+            let newY = dotPos.y;
+            let currentCell = grid[dotPos.y][dotPos.x];
+            let nextCell;
+            let moved = false;
+
+            switch (direction) {
+                case 'up':
+                    if (dotPos.y > 0) {
+                        newY--;
+                        nextCell = grid[newY][newX];
+                        if (!nextCell.visited) {
+                            currentCell.walls.top = false;
+                            nextCell.walls.bottom = false;
+                            nextCell.visited = true;
+                            moved = true;
+                        } else if (!currentCell.walls.top) {
+                            moved = true;
+                        }
+                    }
+                    break;
+                case 'down':
+                    if (dotPos.y < rows - 1) {
+                        newY++;
+                        nextCell = grid[newY][newX];
+                        if (!nextCell.visited) {
+                            currentCell.walls.bottom = false;
+                            nextCell.walls.top = false;
+                            nextCell.visited = true;
+                            moved = true;
+                        } else if (!currentCell.walls.bottom) {
+                            moved = true;
+                        }
+                    }
+                    break;
+                case 'left':
+                    if (dotPos.x > 0) {
+                        newX--;
+                        nextCell = grid[newY][newX];
+                        if (!nextCell.visited) {
+                            currentCell.walls.left = false;
+                            nextCell.walls.right = false;
+                            nextCell.visited = true;
+                            moved = true;
+                        } else if (!currentCell.walls.left) {
+                            moved = true;
+                        }
+                    }
+                    break;
+                case 'right':
+                    if (dotPos.x < cols - 1) {
+                        newX++;
+                        nextCell = grid[newY][newX];
+                        if (!nextCell.visited) {
+                            currentCell.walls.right = false;
+                            nextCell.walls.left = false;
+                            nextCell.visited = true;
+                            moved = true;
+                        } else if (!currentCell.walls.right) {
+                            moved = true;
+                        }
+                    }
+                    break;
+            }
+            
+            if (moved) {
+                dotPos.x = newX;
+                dotPos.y = newY;
+                foundPath = []; // 清除旧路径
+                drawMaze();
+            }
+        }
+
+        // 处理键盘事件
+        function handleKeyDown(event) {
+            switch (event.key) {
+                case 'ArrowUp':
+                    moveDot('up');
+                    break;
+                case 'ArrowDown':
+                    moveDot('down');
+                    break;
+                case 'ArrowLeft':
+                    moveDot('left');
+                    break;
+                case 'ArrowRight':
+                    moveDot('right');
+                    break;
+            }
+        }
+
+        // 按钮事件处理程序
+        function handleSetStart() {
+            if (dotPos && !isAnimating) {
+                startPos = { ...dotPos };
+                foundPath = [];
+                drawMaze();
+            }
+        }
+
+        function handleSetEnd() {
+            if (dotPos && !isAnimating) {
+                endPos = { ...dotPos };
+                foundPath = [];
+                drawMaze();
+            }
+        }
+        
+        // 开始寻路搜索，切换到单步模式
+        function handleFindPath() {
+            if (isAnimating) return; // 防止多次动画
+            if (!startPos || !endPos) {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center';
+                modal.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+                        <h3 class="text-xl font-semibold mb-4">缺少起点或终点</h3>
+                        <p class="text-gray-700 mb-6">请先设置起点和终点！</p>
+                        <button class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 w-full">确定</button>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+                modal.querySelector('button').addEventListener('click', () => {
+                    modal.remove();
+                });
+                return;
+            }
+            
+            // 搜索前清除之前的路径和探索记录
+            foundPath = [];
+            exploredCells.clear();
+            dotPos = { ...startPos };
+            isAnimating = true;
+            isStepMode = true; // 进入单步模式
+            
+            // 根据选择的算法初始化队列或栈
+            const selectedAlgo = algorithmSelect.value;
+            switch(selectedAlgo) {
+                case 'bfs':
+                    // BFS使用队列 (FIFO)
+                    pathQueue = [{ x: startPos.x, y: startPos.y, parent: null }];
+                    break;
+                case 'dfs':
+                    // DFS使用栈 (LIFO)
+                    pathQueue = [{ x: startPos.x, y: startPos.y, parent: null }];
+                    break;
+                case 'astar':
+                    // A*使用优先级队列
+                    const g = 0; // 起点到自身的距离
+                    const h = manhattanDistance(startPos, endPos); // 启发式函数
+                    const f = g + h;
+                    pathQueue = [{ x: startPos.x, y: startPos.y, parent: null, g, h, f }];
+                    break;
+                case 'dijkstra':
+                    // Dijkstra 使用优先级队列，按 g 值排序
+                    pathQueue = [{ x: startPos.x, y: startPos.y, parent: null, g: 0 }];
+                    break;
+            }
+            
+            // 更新 UI 以进入搜索模式
+            findPathButton.classList.add('hidden');
+            stepButton.classList.remove('hidden');
+            continueButton.classList.remove('hidden');
+            movementControls.classList.add('hidden');
+            messageDiv.textContent = '已进入单步模式，请点击“单步执行”';
+            
+            drawMaze();
+        }
+
+        // 执行寻路算法的一步
+        function stepPathSearch() {
+            if (pathQueue.length === 0) {
+                isAnimating = false;
+                isStepMode = false;
+                messageDiv.textContent = '无法找到路线，迷宫不连通！';
+                resetButtons();
+                drawMaze();
+                return;
+            }
+
+            // 根据算法从队列中取出下一个节点
+            let current;
+            const selectedAlgo = algorithmSelect.value;
+            if (selectedAlgo === 'bfs') {
+                current = pathQueue.shift();
+            } else if (selectedAlgo === 'dfs') {
+                current = pathQueue.pop();
+            } else if (selectedAlgo === 'astar') {
+                // A*：找到f值最小的节点
+                let minIndex = 0;
+                for (let i = 1; i < pathQueue.length; i++) {
+                    if (pathQueue[i].f < pathQueue[minIndex].f) {
+                        minIndex = i;
+                    }
+                }
+                current = pathQueue.splice(minIndex, 1)[0];
+            } else { // dijkstra
+                // Dijkstra：找到g值最小的节点
+                let minIndex = 0;
+                for (let i = 1; i < pathQueue.length; i++) {
+                    if (pathQueue[i].g < pathQueue[minIndex].g) {
+                        minIndex = i;
+                    }
+                }
+                current = pathQueue.splice(minIndex, 1)[0];
+            }
+
+            const currentKey = `${current.x}-${current.y}`;
+
+            if (exploredCells.has(currentKey)) {
+                stepPathSearch(); // 如果已探索过则跳过
+                return;
+            }
+            exploredCells.add(currentKey);
+
+            // 动画小红点移动和颜色变化
+            dotPos = { x: current.x, y: current.y };
+            drawMaze();
+            
+            // 检查是否到达终点
+            if (current.x === endPos.x && current.y === endPos.y) {
+                isAnimating = false;
+                isStepMode = false;
+                
+                // 从终点反向重建路径
+                const path = [];
+                let node = current;
+                while(node !== null) {
+                    path.unshift({x: node.x, y: node.y});
+                    node = node.parent;
+                }
+                foundPath = path;
+                messageDiv.textContent = '已找到最短路线!';
+                resetButtons();
+                drawMaze(); // 最终绘制以显示路径
+                return;
+            }
+
+            const currentCell = grid[current.y][current.x];
+
+            // 检查邻居 (上、下、左、右)
+            const neighbors = [
+                { dx: 0, dy: -1, wall: 'top' },
+                { dx: 0, dy: 1, wall: 'bottom' },
+                { dx: -1, dy: 0, wall: 'left' },
+                { dx: 1, dy: 0, wall: 'right' }
+            ];
+
+            for (const neighbor of neighbors) {
+                const newX = current.x + neighbor.dx;
+                const newY = current.y + neighbor.dy;
+                const neighborKey = `${newX}-${newY}`;
+                
+                // 检查边界并确保邻居未被探索
+                if (newX >= 0 && newX < cols && newY >= 0 && newY < rows && !exploredCells.has(neighborKey)) {
+                    const neighborCell = grid[newY][newX];
+                    
+                    // 检查当前单元格和邻居之间的墙是否被移除
+                    if (!currentCell.walls[neighbor.wall] && !neighborCell.walls[getOppositeWall(neighbor.wall)]) {
+                        // 根据算法将新节点添加到队列/栈
+                        const newNode = { x: newX, y: newY, parent: current };
+                        if (selectedAlgo === 'astar') {
+                            newNode.g = current.g + 1;
+                            newNode.h = manhattanDistance(newNode, endPos);
+                            newNode.f = newNode.g + newNode.h;
+                        } else if (selectedAlgo === 'dijkstra') {
+                            newNode.g = current.g + 1;
+                        }
+                        pathQueue.push(newNode);
+                    }
+                }
+            }
+        }
+
+        // 从单步模式继续动画
+        async function continuePathSearch() {
+            isStepMode = false;
+            while(isAnimating && pathQueue.length > 0) {
+                stepPathSearch();
+                await new Promise(resolve => setTimeout(resolve, 50));
+            }
+        }
+
+        // 清除路径
+        function handleClearPath() {
+            if (isAnimating) return;
+            foundPath = [];
+            exploredCells.clear();
+            dotPos = startPos ? { ...startPos } : null;
+            isStarted = !!startPos; // 如果起点存在，则重新启用移动
+            messageDiv.textContent = '已清除路线。使用方向键或按钮移动';
+            resetButtons();
+            drawMaze();
+        }
+
+        // 辅助函数：获取对面的墙
+        function getOppositeWall(wall) {
+            switch (wall) {
+                case 'top': return 'bottom';
+                case 'bottom': return 'top';
+                case 'left': return 'right';
+                case 'right': return 'left';
+            }
+        }
+
+        // 辅助函数：计算曼哈顿距离（用于 A* 启发式）
+        function manhattanDistance(pos1, pos2) {
+            return Math.abs(pos1.x - pos2.x) + Math.abs(pos1.y - pos2.y);
+        }
+
+        // 辅助函数：重置按钮可见性
+        function resetButtons() {
+            findPathButton.classList.remove('hidden');
+            stepButton.classList.add('hidden');
+            continueButton.classList.add('hidden');
+            movementControls.classList.remove('hidden');
+        }
+
+        // 添加事件监听器
+        createButton.addEventListener('click', initMaze);
+        canvas.addEventListener('click', handleCanvasClick);
+        window.addEventListener('keydown', handleKeyDown);
+        setStartButton.addEventListener('click', handleSetStart);
+        setEndButton.addEventListener('click', handleSetEnd);
+        findPathButton.addEventListener('click', handleFindPath);
+        stepButton.addEventListener('click', stepPathSearch);
+        continueButton.addEventListener('click', continuePathSearch);
+        clearPathButton.addEventListener('click', handleClearPath);
+        
+        // 方向按钮
+        document.getElementById('upButton').addEventListener('click', () => moveDot('up'));
+        document.getElementById('downButton').addEventListener('click', () => moveDot('down'));
+        document.getElementById('leftButton').addEventListener('click', () => moveDot('left'));
+        document.getElementById('rightButton').addEventListener('click', () => moveDot('right'));
+
+        // 页面加载时初始化
+        window.onload = function() {
+            initMaze();
+        };
+
+    </script>
+</body>
+</html>
